@@ -1,0 +1,247 @@
+[
+  {
+    "File": "src\\index.css",
+    "Exact": true,
+    "SHA256": "6B9A21FA1919C1412CD4CFC4309C706ABEA778F83382A6DD87B7CF3964A535D1"
+  },
+  {
+    "File": "src\\components\\ui\\AetherCrystalCanvas.tsx",
+    "Exact": true,
+    "SHA256": "F0C8E54DF2E0A99128C5730CFA624A3E21FA7852B82EB0D0317682990804FFC1"
+  },
+  {
+    "File": "src\\components\\ui\\aura3CardStyles.css",
+    "Exact": true,
+    "SHA256": "D52826E563A3BBDC1B76D98290E738EB3F9290413A97EFDDF51C1051EC4CD907"
+  },
+  {
+    "File": "src\\components\\ui\\AuraEvolutionCard.tsx",
+    "Exact": true,
+    "SHA256": "7ED68544647E281CAD510F8A5D75A92007BADDC985F0761CC88B0DDA7FBAE0B3"
+  },
+  {
+    "File": "src\\components\\ui\\FluxVolumeSlider.tsx",
+    "Exact": true,
+    "SHA256": "257089480FE568002807A26439F83501C1ED1109226F75906DB51BF7DF3ADB9E"
+  },
+  {
+    "File": "src\\components\\ui\\livingUiPrimitives.css",
+    "Exact": true,
+    "SHA256": "AE7ACCAA69E658B511CFEEBABF357077AF5B1C81397374C29211E74D5DF04FC7"
+  },
+  {
+    "File": "src\\components\\ui\\MercuryReflectivePlateCanvas.tsx",
+    "Exact": true,
+    "SHA256": "77D03A6163A28FD434458EDC1F44527F78BA9CD5353684392C78E9AF6E3F00A1"
+  },
+  {
+    "File": "src\\components\\ui\\SingularityBlackHoleCanvas.tsx",
+    "Exact": true,
+    "SHA256": "6351D19972A4AABF05546C886A11F16197F8C6D341B2F5D693F718DAFE3A7F3B"
+  },
+  {
+    "File": "src\\components\\ui\\SolarFlareRimCanvas.tsx",
+    "Exact": true,
+    "SHA256": "FA24FED989A477889FB5446A81AA078D97A7E8253F9023D42A8676537C162A3E"
+  },
+  {
+    "File": "src\\components\\ui\\SolarisColorWheel.tsx",
+    "Exact": true,
+    "SHA256": "1774FC4959BF338614B6945DE7AD5FF94941D7197A0ADBB8FB03736588E1C684"
+  },
+  {
+    "File": "src\\components\\ui\\SolarisMockSandbox.tsx",
+    "Exact": true,
+    "SHA256": "C73C999E933C8B01302E644D2A564DCCC220662FEC30E60BFE176AF758DB0D75"
+  },
+  {
+    "File": "src\\components\\ui\\WarpCarousel.tsx",
+    "Exact": true,
+    "SHA256": "BA6B1468408E23677016D3636C389A244F3CB704C07FC3CCB03E403F5BA4F031"
+  },
+  {
+    "File": "src\\engine\\auraEssencePrototype.ts",
+    "Exact": true,
+    "SHA256": "6920A446FA3FACC1CF23F90A54B60A2906DBCE1D759D247F8EE7DBBE1A7AA0D4"
+  },
+  {
+    "File": "src\\engine\\colorMode.ts",
+    "Exact": true,
+    "SHA256": "D159958107B52F3C59CB862B890E705D79FAD57FCE8E69001ADC210E152F4F12"
+  },
+  {
+    "File": "src\\engine\\globalAuraConfigStore.ts",
+    "Exact": true,
+    "SHA256": "D7CE2817DBBD6379BD32FA97AE5FF2EED8BD49F451D36825BC3622B2C17AFA57"
+  },
+  {
+    "File": "src\\engine\\solarisFlareStore.ts",
+    "Exact": true,
+    "SHA256": "6BD51D0FB35A0DC4C31ECCC9F3EEEA03CB2D7D5E559D83520482C74F1FDF19F2"
+  },
+  {
+    "File": "src\\engine\\soundEngine.ts",
+    "Exact": true,
+    "SHA256": "B6A4DDEF240BDAAC3075C267D14C5704A59C556EF6F295C4C0CAFBFB8C83BC8E"
+  },
+  {
+    "File": "src\\types\\aura3.ts",
+    "Exact": true,
+    "SHA256": "BAFE7FAB6089287100D730D21356F213D52626945639DBAFD3591777F2D68DD9"
+  },
+  {
+    "File": "src\\utils\\glyphSdf.ts",
+    "Exact": true,
+    "SHA256": "43BB934B8F6366D94B94AC4F2F54B1EA1278B62E6D9153AF992AE792B3C39828"
+  },
+  {
+    "File": "src\\utils\\webglContextPool.ts",
+    "Exact": true,
+    "SHA256": "97EAAC4C1A50058E65935E751D4299D05BB095218EE43A5AD41E01F351006525"
+  },
+  {
+    "File": "src\\vendor\\maxime-heckel\\RefractionDispersion.reference.ts",
+    "Exact": true,
+    "SHA256": "42BDE8670F4DDF4822E14598052A2580FE11931539E3E2E47C885A106D0F764D"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\blue-noise-128.ts",
+    "Exact": true,
+    "SHA256": "B31C41B2FFD79CED513088767E8AA8E3C21F4886B80703A4132BF361F81D7876"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\blur.wgsl",
+    "Exact": true,
+    "SHA256": "83D1BF7AE0677CEAC818270F50B5414111F9E8F03FEA2CDDD5B52918DF454003"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\composite.wgsl",
+    "Exact": true,
+    "SHA256": "EB511815E141D86877F18E41AAC8723153E759C37AAE3F7E6F7008BB95B63A3D"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\index.tsx",
+    "Exact": true,
+    "SHA256": "8EB082357D8ABBBCE1B6F7BF619E2CB2CAB456F8BDC72DEDF1076B99616B31F9"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\LICENSE",
+    "Exact": true,
+    "SHA256": "944B717A0325B5B6A4CD6F7DE4BF368F8D0B059DF630585154FB068097CB367E"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\logo-raster.ts",
+    "Exact": true,
+    "SHA256": "659E4F425C7CA7612FA21F9F0D83E574B24312E373BABF518182D2AE21FA5C58"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\logo.wgsl",
+    "Exact": true,
+    "SHA256": "571B4811EF42E414E290AA17FC5C7671C8BE8C36F65D208025D88727D3619A70"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\pipeline.ts",
+    "Exact": true,
+    "SHA256": "624CCA648BD7DE8E2E31814F21B7DEF13765C58D96CDB1A3CB0AFE01458C8580"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\README.md",
+    "Exact": true,
+    "SHA256": "ED0FF9853242C1458EF5EDC50754AE8630ECABDB8ABC6AAE80EFA0C33D7C1D6E"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\renderer.ts",
+    "Exact": true,
+    "SHA256": "55D8326D3C8A1F8AF7346DE3B18C833C6D8BAC5BF1A3D477F3B79B8DE3C6A20D"
+  },
+  {
+    "File": "src\\vendor\\nextjs-flare\\rim.wgsl",
+    "Exact": true,
+    "SHA256": "DC0A7D0328199F1DC0F4BE0353EDF475F5D9CCC1D2E1C16F55392FCC5A064610"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\bake.wgsl",
+    "Exact": true,
+    "SHA256": "4F4FD41B6D8D70F08D4F4F5C09F3B72CB8EE680D3BCD69504FB88F8403FFE189"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\bloom.wgsl",
+    "Exact": true,
+    "SHA256": "4DCCBABC1162011A754ACCE2CA03805C6F997CA573128B4458C6379F257C292E"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\composite.wgsl",
+    "Exact": true,
+    "SHA256": "11BC13AFFD7FC50FE165B1B91A3745550AD3D76FD3F1E0CF4DABEB1B710960E4"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\disk.wgsl",
+    "Exact": true,
+    "SHA256": "3E101877BC02F99D35238A1CE92B578E5F4C259D54C9403B678EC2848660AB50"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\gbuffer.wgsl",
+    "Exact": true,
+    "SHA256": "7577A432E31AD966B6C22F89D4DE932BBC403C084556557B98D129C35A4A659D"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\geodesic.wgsl",
+    "Exact": true,
+    "SHA256": "F27FD628138D1E253515CDFE4A115C58CC51EC495C364C375BBA401AE9153DAB"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\index.tsx",
+    "Exact": true,
+    "SHA256": "67D42DD9FC2541366C4EFED339A2B22E7E6652BB287A9B778ADC350AF4D5E658"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\LICENSE",
+    "Exact": true,
+    "SHA256": "779258E329008BDB9330E6C1DAAD644FF867F164D11C4CC4404350479F3E92EE"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\noise-volume.mjs",
+    "Exact": true,
+    "SHA256": "BEB7F245B5A2CA149FE022B3BD628878E567F5010EE982AF35109D3CD6DBEA42"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\pipeline.ts",
+    "Exact": true,
+    "SHA256": "55525F9F6E17DF9656D2BF614B94A0C303C2E29E7A8C9044E99BADE265327973"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\README.md",
+    "Exact": true,
+    "SHA256": "349B0D5BA92CBB9C73AE94370D83E40562BE52E36D8E049D4FA3FFA7871EC75B"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\refine.wgsl",
+    "Exact": true,
+    "SHA256": "50DB4F9CF826743A225C494E51E7313A2A5FA10E67396AE3917107453F127D40"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\renderer.ts",
+    "Exact": true,
+    "SHA256": "34CBBD0FE8A69C82D173DA8C0FF6D71DBBF04ECC34F9C16E0E24D41E8A1FD74E"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\settings.ts",
+    "Exact": true,
+    "SHA256": "8C48D7933633473BD2113B9DF09908B094732790A38ACFF6F078AF6090DED086"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\shade.wgsl",
+    "Exact": true,
+    "SHA256": "4744871C0A2FCB4C8C26DE9DB83A0B3803E9062133879198D3FD24AF6E48C9FC"
+  },
+  {
+    "File": "src\\vendor\\optimized-black-hole\\stars.wgsl",
+    "Exact": true,
+    "SHA256": "B5AABDACFE10367944A10E3F4E0BA0E8984D0E6ED41A8A160ED2042521B1C1D4"
+  },
+  {
+    "File": "src\\vendor\\react-bits\\ReflectiveCard.reference.tsx",
+    "Exact": true,
+    "SHA256": "ABCCA431F00495F8D42A07ACEE74FFAC8ED1224281FFE50B5F194A247F14308A"
+  }
+]

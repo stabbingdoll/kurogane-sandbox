@@ -1,0 +1,5 @@
+{
+  "name": "Kurogane Aura Creator Sandbox",
+  "description": "Standalone interactive sandbox for the Kurogane Aura Creator and all fourteen visual Auras with WebGL shaders, presets, and live tuning controls.",
+  "requestFramePermissions": []
+}
