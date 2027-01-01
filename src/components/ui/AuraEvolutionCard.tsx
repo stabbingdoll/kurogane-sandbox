@@ -20,18 +20,44 @@ import {
 } from '../../engine/auraEssencePrototype';
 import type { Aura3ReadinessState } from '../../types/aura3';
 import {
+  type AetherStyleMode,
+  type AuroraStyleMode,
+  type BackgroundMixerMode,
   buildAuraMeshTintOverrides,
   type AuraTierKey,
   createDefaultAetherShaderParams,
+  createDefaultAuroraShaderParams,
   createDefaultMercuryFontParams,
+  createDefaultSakuraShaderParams,
   DEFAULT_MERCURY_SHADER_PARAMS,
   type GlobalAuraConfig,
   type MercuryFontParams,
+  type SakuraStyleMode,
   useGlobalAuraConfig,
 } from '../../engine/globalAuraConfigStore';
+import {
+  computeMultiAuraBlendFactor,
+  getAuroraClassicRefinedProfile,
+  resolveAuroraClassicPalette,
+  sampleAuroraCurtainHemY,
+  sampleRefinedAuroraFilament,
+  sampleRefinedAuroraVeil,
+} from '../../engine/auroraClassicRefinedMath';
+import {
+  computeSakuraMultiAuraBlendFactor,
+  getSakuraClassicRefinedProfile,
+  resolveSakuraClassicPalette,
+  sampleRefinedSakuraBreeze,
+  sampleRefinedSakuraMote,
+  sampleRefinedSakuraPetal,
+} from '../../engine/sakuraClassicRefinedMath';
 import { hexToNormalizedRgb } from '../../engine/solarisFlareStore';
-import { AetherCrystalCanvas } from './AetherCrystalCanvas';
+import { stepCriticallyDampedSpring } from '../../engine/spectrumAuraMath';
+import { AetherAlchemyCanvas } from './AetherAlchemyCanvas';
+import { AetherLiquidGlass } from './AetherLiquidGlass';
+import { AuroraBorealisCanvas } from './AuroraBorealisCanvas';
 import { MercuryReflectivePlateCanvas } from './MercuryReflectivePlateCanvas';
+import { SakuraNebulaCanvas } from './SakuraNebulaCanvas';
 import { SingularityBlackHoleCanvas } from './SingularityBlackHoleCanvas';
 import { SolarFlareRimCanvas } from './SolarFlareRimCanvas';
 import { type WarpCard } from './WarpCarousel';
@@ -229,8 +255,18 @@ export interface AuraEvolutionCardProps {
   bypassMercuryPoolLimit?: boolean;
   /** Bypasses the global WebGL2 context pool cap for Aether crystalline refraction previews. */
   bypassAetherPoolLimit?: boolean;
+  /** Bypasses the global WebGL2 context pool cap for Sakura cosmic nebula previews. */
+  bypassSakuraPoolLimit?: boolean;
+  /** Bypasses the global WebGL2 context pool cap for Aurora borealis previews. */
+  bypassAuroraPoolLimit?: boolean;
+  /** Bypasses the global WebGL2 context pool cap for Tsukiyomi lunar illumination previews. */
+  bypassTsukiyomiPoolLimit?: boolean;
   /** Optional external pointer ref (used by StudioPreviewCard when wrapping with pointerEvents: none). */
   externalPointerRef?: React.MutableRefObject<{ x: number; y: number; active: boolean }>;
+  /** Optional background color-mixing engine override (deprecated; kept for prop compatibility). */
+  bgMixerModeOverride?: BackgroundMixerMode;
+  /** Enables Aether's separate Alchemy / LiquidGlass shader tool mode (default classic in main Studio). */
+  aetherModeOverride?: AetherStyleMode;
   onClick?: () => void;
 }
 
@@ -427,7 +463,7 @@ function drawHoloStarGlint(
 function drawSakuraPetal(
   ctx: CanvasRenderingContext2D,
   size: number,
-  fill: string,
+  fill: string | CanvasGradient,
   stroke?: string
 ) {
   ctx.beginPath();
@@ -499,7 +535,12 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
   bypassBhPoolLimit = false,
   bypassMercuryPoolLimit = false,
   bypassAetherPoolLimit = false,
+  bypassSakuraPoolLimit = false,
+  bypassAuroraPoolLimit = false,
+  bypassTsukiyomiPoolLimit: _bypassTsukiyomiPoolLimit = false,
   externalPointerRef,
+  bgMixerModeOverride,
+  aetherModeOverride,
   onClick,
 }) => {
   const effectiveDetail: AuraCardDetailLevel = detailLevel ?? (compact ? 'compact' : 'gallery');
@@ -514,6 +555,11 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
   const [bhLive, setBhLive] = useState(false);
   const [mercLive, setMercLive] = useState(false);
   const [aetherLive, setAetherLive] = useState(false);
+  const [aetherKanjiLive, setAetherKanjiLive] = useState(false);
+  const [sakuraLive, setSakuraLive] = useState(false);
+  const [auroraLive, setAuroraLive] = useState(false);
+  const tsukiyomiLive = false;
+  const [aetherSweepTick, setAetherSweepTick] = useState(0);
   const flarePointerRef = useRef<{ x: number; y: number; active: boolean }>({
     x: 0,
     y: -0.2,
@@ -548,6 +594,11 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
     transitionStart: 0,
     burstAt: 0,
     phase: 0.85,
+    spectrumClockSec: 1.85,
+    lastMeshUploadAt: 0,
+    spectrumHover: { x: 0, v: 0 },
+    spectrumPtrX: { x: 0, v: 0 },
+    spectrumPtrY: { x: 0, v: 0 },
     sparks: [] as SparkParticle[],
     audioBoost: 0,
   });
@@ -571,7 +622,13 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
     bhLive,
     mercLive,
     aetherLive,
+    aetherKanjiLive,
+    sakuraLive,
+    auroraLive,
+    tsukiyomiLive,
     externalPointerRef,
+    bgMixerModeOverride,
+    aetherModeOverride,
   });
   propsRef.current = {
     char,
@@ -592,13 +649,30 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
     bhLive,
     mercLive,
     aetherLive,
+    aetherKanjiLive,
+    sakuraLive,
+    auroraLive,
+    tsukiyomiLive,
     externalPointerRef,
+    bgMixerModeOverride,
+    aetherModeOverride,
   };
 
   // Wake canvas immediately whenever admin global presets, draft overrides, or WebGL2 readiness change
   useEffect(() => {
     wakeRef.current?.();
-  }, [gCfg, effectiveTuning, bhLive, mercLive, aetherLive]);
+  }, [
+    gCfg,
+    effectiveTuning,
+    bgMixerModeOverride,
+    aetherModeOverride,
+    bhLive,
+    mercLive,
+    aetherLive,
+    aetherKanjiLive,
+    sakuraLive,
+    auroraLive,
+  ]);
 
   const tierSignature = CONDENSED_ESSENCE_ORDER.map((id) => tiers[id] ?? 0).join(',');
 
@@ -686,7 +760,8 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         return Math.abs(ptr.curX - ptr.tx) > 0.008 || Math.abs(ptr.curY - ptr.ty) > 0.008;
       }
       if (p.isInspect) return true;
-      if (ptr.active) return true;
+      if (ptr.active || p.externalPointerRef?.current?.active) return true;
+      if (a.spectrumHover.x > 0.008 || Math.abs(a.spectrumHover.v) > 0.01) return true;
       if (p.audioActive && a.currentTiers.hibiki > 0.2) return true;
       if (a.transitionStart > 0 && now - a.transitionStart < 780) return true;
       if (a.burstAt > 0 && now - a.burstAt < 900) return true;
@@ -758,11 +833,13 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         let topTintHex: string | null = null;
         let topTintStrength = 0;
 
+        const isAetherLabToolMode =
+          p.aetherModeOverride === 'alchemy' || p.aetherModeOverride === 'liquid_glass';
         const hasOtherColorAuraInFrame = CONDENSED_ESSENCE_ORDER.some(
           (id) =>
             id !== 'solaris' &&
             id !== 'mercury' &&
-            id !== 'kotodama' &&
+            !(isAetherLabToolMode && id === 'kotodama') &&
             (tlRaw[id] ?? 0) >= 0.25 &&
             (!gc.applyGlobally || gc.auras[id]?.enabled)
         );
@@ -780,7 +857,7 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
               tVal >= 0.25 &&
               id !== 'solaris' &&
               !(id === 'mercury' && hasOtherColorAuraInFrame) &&
-              !(id === 'kotodama' && hasOtherColorAuraInFrame)
+              !(isAetherLabToolMode && id === 'kotodama' && hasOtherColorAuraInFrame)
             ) {
               const tKey = Math.min(5, Math.max(1, Math.round(tVal))) as AuraTierKey;
               const tCfg = aCfg.tiers[tKey];
@@ -797,10 +874,17 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
           }
         }
 
-        if (!p.reducedMotion && (p.isInspect || ptr.active || p.audioActive)) {
+        const dtSec = dt / 1000;
+
+        if (!p.reducedMotion && (p.isInspect || ptrIsActive || p.audioActive)) {
           const boostSpeed = 1 + (p.audioActive && tl.hibiki > 0.2 ? 0.85 : 0);
-          a.phase += (dt / 1000) * 0.7 * p.tuning.breathSpeed * domSpeedMult * boostSpeed;
+          a.phase += dtSec * 0.7 * p.tuning.breathSpeed * domSpeedMult * boostSpeed;
         }
+
+        // Smooth pointer tracking springs
+        stepCriticallyDampedSpring(a.spectrumHover, ptrIsActive ? 1 : 0, dtSec, 6.5);
+        stepCriticallyDampedSpring(a.spectrumPtrX, ptrIsActive ? targetPtrX : ptr.curX * 0.4, dtSec, 9.5);
+        stepCriticallyDampedSpring(a.spectrumPtrY, ptrIsActive ? targetPtrY : ptr.curY * 0.4, dtSec, 9.5);
 
         const domCols = resolveDominantStackColors(p.tiers);
         const accentRgb = topTintHex
@@ -830,12 +914,16 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         const cx = p.width / 2;
         const cy = p.height * 0.505;
         const hasVisibleMeshAura = CONDENSED_ESSENCE_ORDER.some(
-          (id) => id !== 'solaris' && id !== 'mercury' && id !== 'kotodama' && (tl[id] ?? 0) >= 0.15
+          (id) =>
+            id !== 'solaris' &&
+            id !== 'mercury' &&
+            !(isAetherLabToolMode && id === 'kotodama') &&
+            (tl[id] ?? 0) >= 0.15
         );
         const isUnknown = maxLvl < 0.15 || !hasVisibleMeshAura;
 
         // ---------------------------------------------------------------------
-        // LAYER 1: BASE STOCK (Obsidian T0 or 42-color B-spline studio canvas)
+        // LAYER 1: BASE STOCK (Obsidian T0 or Original 6×7 42-Color B-Spline Mesh)
         // ---------------------------------------------------------------------
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, p.width, p.height);
@@ -871,13 +959,18 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
           const intScale = Math.max(0.2, Math.min(1.8, 0.4 + domFxIntensity * 0.6));
           const stageVib = p.tuning.vibrancy * intScale * (0.68 + Math.min(1, maxLvl / 4.2) * 0.38);
           const colorTintOverrides = buildAuraMeshTintOverrides(gc, tl);
+
+          // Original 6×7 B-Spline Studio Mesh Mixer
+          const meshDisabled = isAetherLabToolMode
+            ? { ...disabledIds, kotodama: true }
+            : disabledIds;
           const grid = buildPerTierStudioGrid({
             tierLevels: tl,
             vibrancy: stageVib,
             blendSpread: p.tuning.blendSpread,
             phase: a.phase,
             colorTintOverrides,
-            disabledIds,
+            disabledIds: meshDisabled,
           });
           paintBSplineMeshToCtx(meshCtx, meshCv.width, meshCv.height, grid);
           meshVersionRef.current += 1;
@@ -913,8 +1006,23 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
             p.mercLive &&
             tl.mercury >= 0.7
         );
+        const isSakuraNebulaActive = Boolean(
+          fgCanvasRef.current && p.sakuraLive && tl.sakura >= 0.7
+        );
+        const isAuroraBorealisActive = Boolean(
+          fgCanvasRef.current && p.auroraLive && tl.aurora >= 0.7
+        );
+        const isTsukiyomiLunarActive = Boolean(
+          fgCanvasRef.current && p.tsukiyomiLive && tl.tsukiyomi >= 0.7
+        );
         let switchedToFg = false;
-        if (isAnodizedMercuryActive && fgCanvasRef.current) {
+        if (
+          (isAnodizedMercuryActive ||
+            isSakuraNebulaActive ||
+            isAuroraBorealisActive ||
+            isTsukiyomiLunarActive) &&
+          fgCanvasRef.current
+        ) {
           const fgCv = fgCanvasRef.current;
           if (fgCv.width !== cw || fgCv.height !== ch) {
             fgCv.width = cw;
@@ -1007,106 +1115,535 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         }
 
         // ---------------------------------------------------------------------
-        // LAYER 2B: RANK I · SAKURA (Layered Notched Petals + T4+ Blossom Crest)
+        // LAYER 2B: RANK I · SAKURA (Classic Original OR Classic Refined Rose Breeze & Petals)
+        // Skipped when WebGL2 Cosmic Nebula is live.
         // ---------------------------------------------------------------------
-        if (tl.sakura >= 0.7 && p.tuning.foilAndMotes > 0.04) {
+        if (!p.sakuraLive && tl.sakura >= 0.7 && p.tuning.foilAndMotes > 0.04) {
           const bTier = tl.sakura;
           const bAmt = Math.min(1, (bTier - 0.5) / 3.4) * p.tuning.foilAndMotes;
+          const skTierKey = Math.min(5, Math.max(1, Math.round(bTier))) as AuraTierKey;
+          const skCfg = gc.auras.sakura.tiers[skTierKey];
+          const skStyleMode: SakuraStyleMode = gc.applyGlobally
+            ? (skCfg?.sakura?.styleMode ?? 'classic')
+            : 'classic';
 
-          // T4+ Luminous geometric 5-petal blossom crest watermark behind kanji
-          if (bTier >= 3.5 && !p.isBadge) {
-            const crestAmt = Math.min(0.28, ((bTier - 3.3) / 1.7) * 0.26);
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(a.phase * 0.06);
-            ctx.globalCompositeOperation = 'screen';
-            for (let k = 0; k < 5; k++) {
+          if (skStyleMode === 'classic') {
+            // Preserved Classic (Original): Layered Notched Petals + Rose Bokeh + T4+ Blossom Crest
+            if (bTier >= 3.5 && !p.isBadge) {
+              const crestAmt = Math.min(0.28, ((bTier - 3.3) / 1.7) * 0.26);
               ctx.save();
-              ctx.rotate((k * Math.PI * 2) / 5);
-              ctx.translate(0, -p.width * 0.24);
+              ctx.translate(cx, cy);
+              ctx.rotate(a.phase * 0.06);
+              ctx.globalCompositeOperation = 'screen';
+              for (let k = 0; k < 5; k++) {
+                ctx.save();
+                ctx.rotate((k * Math.PI * 2) / 5);
+                ctx.translate(0, -p.width * 0.24);
+                drawSakuraPetal(
+                  ctx,
+                  p.width * 0.145,
+                  `rgba(249, 168, 212, ${(crestAmt * 0.45).toFixed(3)})`,
+                  `rgba(253, 242, 248, ${(crestAmt * 1.1).toFixed(3)})`
+                );
+                ctx.restore();
+              }
+              ctx.restore();
+            }
+
+            // Slow drifting rose bokeh (T2+)
+            if (bTier >= 1.8 && !p.compact) {
+              const bokeh = 5;
+              for (let i = 0; i < bokeh; i++) {
+                const bx = ((i * 0.23 + 0.12) % 1) * p.width;
+                const by = ((Math.sin(i * 4.1 + a.phase * 0.18) * 0.5 + 0.5) * 0.8 + 0.1) * p.height;
+                const br = p.width * (0.09 + (i % 3) * 0.045);
+                const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+                bg.addColorStop(0, `rgba(244, 114, 182, ${(0.09 * bAmt).toFixed(3)})`);
+                bg.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                ctx.arc(bx, by, br, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // Translucent notched sakura petals
+            const petalCount = p.isBadge ? 2 : Math.round((2 + bTier * 2.1) * (p.compact ? 0.6 : 1) * p.tuning.foilAndMotes);
+            for (let i = 0; i < petalCount; i++) {
+              const seed = i * 61.3;
+              const tFlow = (a.phase * (0.095 + (i % 3) * 0.028) + i * 0.21) % 1;
+              const px = ((tFlow * 0.92 + Math.sin(seed + a.phase * 0.6) * 0.09 + 1) % 1) * p.width;
+              const py = ((tFlow * 0.88 + (i % 5) * 0.19) % 1) * p.height;
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(a.phase * 0.55 + seed);
               drawSakuraPetal(
                 ctx,
-                p.width * 0.145,
-                `rgba(249, 168, 212, ${(crestAmt * 0.45).toFixed(3)})`,
-                `rgba(253, 242, 248, ${(crestAmt * 1.1).toFixed(3)})`
+                (p.compact ? 3.2 : 6.0) * (0.75 + (i % 3) * 0.2),
+                `rgba(251, 207, 232, ${(0.34 + 0.28 * Math.min(1, bAmt)).toFixed(3)})`,
+                bTier >= 3 ? 'rgba(253, 242, 248, 0.35)' : undefined
               );
               ctx.restore();
             }
-            ctx.restore();
-          }
-
-          // Slow drifting rose bokeh (T2+)
-          if (bTier >= 1.8 && !p.compact) {
-            const bokeh = 5;
-            for (let i = 0; i < bokeh; i++) {
-              const bx = ((i * 0.23 + 0.12) % 1) * p.width;
-              const by = ((Math.sin(i * 4.1 + a.phase * 0.18) * 0.5 + 0.5) * 0.8 + 0.1) * p.height;
-              const br = p.width * (0.09 + (i % 3) * 0.045);
-              const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
-              bg.addColorStop(0, `rgba(244, 114, 182, ${(0.09 * bAmt).toFixed(3)})`);
-              bg.addColorStop(1, 'rgba(0,0,0,0)');
-              ctx.fillStyle = bg;
-              ctx.beginPath();
-              ctx.arc(bx, by, br, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-
-          // Translucent notched sakura petals
-          const petalCount = p.isBadge ? 2 : Math.round((2 + bTier * 2.1) * (p.compact ? 0.6 : 1) * p.tuning.foilAndMotes);
-          for (let i = 0; i < petalCount; i++) {
-            const seed = i * 61.3;
-            const tFlow = (a.phase * (0.095 + (i % 3) * 0.028) + i * 0.21) % 1;
-            const px = ((tFlow * 0.92 + Math.sin(seed + a.phase * 0.6) * 0.09 + 1) % 1) * p.width;
-            const py = ((tFlow * 0.88 + (i % 5) * 0.19) % 1) * p.height;
-            ctx.save();
-            ctx.translate(px, py);
-            ctx.rotate(a.phase * 0.55 + seed);
-            drawSakuraPetal(
-              ctx,
-              (p.compact ? 3.2 : 6.0) * (0.75 + (i % 3) * 0.2),
-              `rgba(251, 207, 232, ${(0.34 + 0.28 * Math.min(1, bAmt)).toFixed(3)})`,
-              bTier >= 3 ? 'rgba(253, 242, 248, 0.35)' : undefined
+          } else {
+            // Classic Refined: Feathered Rose Breeze Wisps + Diffused Blush Blooms +
+            // 3D-Tumbling Luminous Notched Petals + Rose-Pearl Pollen Glints on the original B-spline mesh!
+            const hasOtherColorAura = CONDENSED_ESSENCE_ORDER.some(
+              (id) =>
+                id !== 'sakura' &&
+                id !== 'solaris' &&
+                id !== 'mercury' &&
+                id !== 'singularity' &&
+                (tl[id] ?? 0) >= 0.7 &&
+                (!gc.applyGlobally || gc.auras[id].enabled)
             );
+            const profile = getSakuraClassicRefinedProfile(bTier);
+            const skSpeed = gc.applyGlobally ? Math.max(0.2, skCfg?.speed ?? 1.0) : 1.0;
+            const skSpread = gc.applyGlobally ? (skCfg?.spread ?? 1.0) : 1.0;
+            const skCenterClear = gc.applyGlobally ? (skCfg?.centerClear ?? 0.62) : 0.62;
+            const skIntensity = gc.applyGlobally
+              ? Math.min(2.0, Math.max(0.15, skCfg?.intensity ?? 1.0))
+              : 1.0;
+            const skPhase = a.phase * skSpeed;
+            const pal = resolveSakuraClassicPalette(
+              skCfg?.hex,
+              gc.applyGlobally ? (skCfg?.colorTintStrength ?? 0) : 0
+            );
+            const mixChannel = (c1: number, c2: number, t: number) => Math.round(c1 + (c2 - c1) * t);
+            const masterAmt = bAmt * Math.min(1.45, 0.74 + skIntensity * 0.32);
+            const multiMul = computeSakuraMultiAuraBlendFactor(hasOtherColorAura, bTier);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // 1) Soft diffused rose-magenta atmospheric mist blooms (zero hard edges)
+            if (!p.isBadge) {
+              const bloomCount = p.compact
+                ? Math.max(2, Math.round(profile.bloomCount * 0.6))
+                : profile.bloomCount;
+              for (let i = 0; i < bloomCount; i++) {
+                const bx =
+                  (((i * 0.27 + 0.14 + Math.sin(skPhase * 0.24 + i * 2.1) * 0.08) % 1) + 1) % 1 *
+                  p.width;
+                const by =
+                  (((i * 0.21 + 0.18 + Math.cos(skPhase * 0.2 + i * 1.7) * 0.09) % 1) + 1) % 1 *
+                  p.height;
+                const br = p.width * (0.16 + (i % 3) * 0.065) * (p.compact ? 0.8 : 1.0);
+                const bloomAlpha = Math.min(0.18, (0.085 + 0.03 * profile.tierNorm) * masterAmt * multiMul);
+                const col = i % 2 === 0 ? pal.roseMid : pal.magentaDeep;
+                const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+                bg.addColorStop(0, `rgba(${col.r}, ${col.g}, ${col.b}, ${bloomAlpha.toFixed(3)})`);
+                bg.addColorStop(0.52, `rgba(${pal.petalPink.r}, ${pal.petalPink.g}, ${pal.petalPink.b}, ${(bloomAlpha * 0.35).toFixed(3)})`);
+                bg.addColorStop(1, `rgba(${col.r}, ${col.g}, ${col.b}, 0)`);
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                ctx.arc(bx, by, br, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // 2) Soft feathered silk breeze wisps sweeping gracefully across the card
+            if (!p.isBadge) {
+              const breezeCount = p.compact
+                ? Math.max(1, Math.round(profile.breezeCount * 0.65))
+                : profile.breezeCount;
+              for (let i = 0; i < breezeCount; i++) {
+                const bw = sampleRefinedSakuraBreeze({
+                  index: i,
+                  count: breezeCount,
+                  phase: skPhase,
+                  tier: bTier,
+                  width: p.width,
+                  height: p.height,
+                  spread: skSpread,
+                  centerClear: skCenterClear,
+                  hasOtherColorAura,
+                  pointerX: ptr.curX,
+                  pointerY: ptr.curY,
+                  compact: p.compact,
+                });
+                const bAlpha = bw.alpha * masterAmt;
+                const midR = mixChannel(pal.magentaDeep.r, pal.roseMid.r, bw.hueMix);
+                const midG = mixChannel(pal.magentaDeep.g, pal.roseMid.g, bw.hueMix);
+                const midB = mixChannel(pal.magentaDeep.b, pal.roseMid.b, bw.hueMix);
+                const passes: ReadonlyArray<{ width: number; gain: number; pearl: number }> = [
+                  { width: bw.outerWidth, gain: 0.085, pearl: 0.0 },
+                  { width: bw.midWidth, gain: 0.13, pearl: 0.42 },
+                  { width: bw.coreWidth, gain: 0.17, pearl: 0.85 },
+                ];
+                for (let pass = 0; pass < passes.length; pass++) {
+                  const sp = passes[pass];
+                  const pa = Math.min(0.28, bAlpha * sp.gain);
+                  if (pa < 0.004) continue;
+                  const cr = mixChannel(midR, pal.pearlBlush.r, sp.pearl);
+                  const cg = mixChannel(midG, pal.pearlBlush.g, sp.pearl);
+                  const cb = mixChannel(midB, pal.pearlBlush.b, sp.pearl);
+                  const wg = ctx.createLinearGradient(bw.x0, bw.y0, bw.x1, bw.y1);
+                  wg.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+                  wg.addColorStop(0.25, `rgba(${cr}, ${cg}, ${cb}, ${pa.toFixed(3)})`);
+                  wg.addColorStop(0.5, `rgba(${pal.petalPink.r}, ${pal.petalPink.g}, ${pal.petalPink.b}, ${(pa * 0.82).toFixed(3)})`);
+                  wg.addColorStop(0.78, `rgba(${cr}, ${cg}, ${cb}, ${(pa * 0.9).toFixed(3)})`);
+                  wg.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+                  ctx.strokeStyle = wg;
+                  ctx.lineWidth = sp.width;
+                  ctx.beginPath();
+                  ctx.moveTo(bw.x0, bw.y0);
+                  ctx.bezierCurveTo(bw.cp1X, bw.cp1Y, bw.cp2X, bw.cp2Y, bw.x1, bw.y1);
+                  ctx.stroke();
+                }
+              }
+            }
+
+            // 3) Subtle T3.5+ ethereal 5-petal blossom crest softly veiled behind the kanji
+            if (profile.crestAlpha > 0.01 && !p.isBadge) {
+              const crestAmt = profile.crestAlpha * masterAmt * multiMul;
+              ctx.save();
+              ctx.translate(cx + ptr.curX * 5, cy + ptr.curY * 4);
+              ctx.rotate(skPhase * 0.045);
+              for (let k = 0; k < 5; k++) {
+                ctx.save();
+                ctx.rotate((k * Math.PI * 2) / 5);
+                ctx.translate(0, -p.width * 0.235);
+                drawSakuraPetal(
+                  ctx,
+                  p.width * 0.145,
+                  `rgba(${pal.roseMid.r}, ${pal.roseMid.g}, ${pal.roseMid.b}, ${(crestAmt * 0.38).toFixed(3)})`,
+                  `rgba(${pal.pearlBlush.r}, ${pal.pearlBlush.g}, ${pal.pearlBlush.b}, ${(crestAmt * 0.95).toFixed(3)})`
+                );
+                ctx.restore();
+              }
+              ctx.restore();
+            }
+
+            // 4) Delicate drifting rose-pearl pollen shimmer motes (T2+)
+            if (profile.moteCount > 0 && !p.isBadge) {
+              const moteCount = p.compact
+                ? Math.max(3, Math.round(profile.moteCount * 0.55))
+                : profile.moteCount;
+              for (let i = 0; i < moteCount; i++) {
+                const m = sampleRefinedSakuraMote({
+                  index: i,
+                  count: moteCount,
+                  phase: skPhase,
+                  tier: bTier,
+                  width: p.width,
+                  height: p.height,
+                  hasOtherColorAura,
+                  compact: p.compact,
+                });
+                const ma = Math.min(0.7, m.alpha * masterAmt);
+                if (ma < 0.02) continue;
+                const mc = m.warmPearl ? pal.pearlBlush : pal.petalPink;
+                const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.radius * 2.6);
+                mg.addColorStop(0, `rgba(${mc.r}, ${mc.g}, ${mc.b}, ${ma.toFixed(3)})`);
+                mg.addColorStop(1, `rgba(${mc.r}, ${mc.g}, ${mc.b}, 0)`);
+                ctx.fillStyle = mg;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.radius * 2.6, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // 5) Graceful 3D-tumbling notched sakura petals with blush-to-pearl gradient & soft wake
+            const petalCount = p.isBadge
+              ? 2
+              : Math.max(3, Math.round(profile.petalCount * (p.compact ? 0.62 : 1) * p.tuning.foilAndMotes));
+            for (let i = 0; i < petalCount; i++) {
+              const pt = sampleRefinedSakuraPetal({
+                index: i,
+                count: petalCount,
+                phase: skPhase,
+                tier: bTier,
+                width: p.width,
+                height: p.height,
+                centerClear: skCenterClear,
+                hasOtherColorAura,
+                pointerX: ptr.curX,
+                pointerY: ptr.curY,
+                compact: p.compact,
+              });
+              const pa = Math.min(0.9, pt.alpha * masterAmt);
+              if (pa < 0.02) continue;
+
+              // Subtle trailing stardust wisp behind foreground petals (T3+)
+              if (bTier >= 2.6 && pt.depth > 0.55 && !p.compact) {
+                const tailLen = pt.size * 2.8;
+                const tx = pt.x - pt.vx * tailLen;
+                const ty = pt.y - pt.vy * tailLen;
+                const tg = ctx.createLinearGradient(pt.x, pt.y, tx, ty);
+                tg.addColorStop(0, `rgba(${pal.petalPink.r}, ${pal.petalPink.g}, ${pal.petalPink.b}, ${(pa * 0.34).toFixed(3)})`);
+                tg.addColorStop(1, `rgba(${pal.roseMid.r}, ${pal.roseMid.g}, ${pal.roseMid.b}, 0)`);
+                ctx.strokeStyle = tg;
+                ctx.lineWidth = Math.max(0.9, pt.size * 0.24);
+                ctx.beginPath();
+                ctx.moveTo(pt.x, pt.y);
+                ctx.lineTo(tx, ty);
+                ctx.stroke();
+              }
+
+              // Soft luminous halo behind brighter foreground petals
+              if (pt.depth > 0.5 && !p.isBadge) {
+                const haloR = pt.size * 2.1;
+                const hg = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, haloR);
+                hg.addColorStop(0, `rgba(${pal.roseMid.r}, ${pal.roseMid.g}, ${pal.roseMid.b}, ${(pa * 0.26).toFixed(3)})`);
+                hg.addColorStop(1, `rgba(${pal.roseMid.r}, ${pal.roseMid.g}, ${pal.roseMid.b}, 0)`);
+                ctx.fillStyle = hg;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, haloR, 0, Math.PI * 2);
+                ctx.fill();
+              }
+
+              // Blush-to-pearl shaded notched petal with 3D flutter foreshortening
+              ctx.save();
+              ctx.translate(pt.x, pt.y);
+              ctx.rotate(pt.rotation);
+              ctx.scale(pt.flutterX, pt.flutterY);
+              const tipR = mixChannel(pal.roseMid.r, pal.petalPink.r, pt.toneMix);
+              const tipG = mixChannel(pal.roseMid.g, pal.petalPink.g, pt.toneMix);
+              const tipB = mixChannel(pal.roseMid.b, pal.petalPink.b, pt.toneMix);
+              const pg = ctx.createLinearGradient(0, -pt.size, 0, pt.size);
+              pg.addColorStop(0, `rgba(${pal.pearlBlush.r}, ${pal.pearlBlush.g}, ${pal.pearlBlush.b}, ${pa.toFixed(3)})`);
+              pg.addColorStop(0.55, `rgba(${tipR}, ${tipG}, ${tipB}, ${(pa * 0.92).toFixed(3)})`);
+              pg.addColorStop(1, `rgba(${pal.roseMid.r}, ${pal.roseMid.g}, ${pal.roseMid.b}, ${(pa * 0.72).toFixed(3)})`);
+              const rimStroke =
+                pt.depth > 0.35
+                  ? `rgba(${pal.pearlBlush.r}, ${pal.pearlBlush.g}, ${pal.pearlBlush.b}, ${(pa * 0.58).toFixed(3)})`
+                  : undefined;
+              drawSakuraPetal(ctx, pt.size, pg, rimStroke);
+              ctx.restore();
+            }
+
             ctx.restore();
           }
         }
 
         // ---------------------------------------------------------------------
-        // LAYER 2C: RANK I · AURORA (Flowing Curtains, Vertical Filaments & Dial)
+        // LAYER 2C: RANK I · AURORA (Classic Original OR Classic Refined Feathered Veils)
+        // Skipped when WebGL2 Borealis Curtains is live.
         // ---------------------------------------------------------------------
-        if (tl.aurora >= 0.7 && p.tuning.foilAndMotes > 0.04) {
+        if (!p.auroraLive && tl.aurora >= 0.7 && p.tuning.foilAndMotes > 0.04) {
           const aTier = tl.aurora;
           const aAmt = Math.min(1, (aTier - 0.5) / 3.4) * p.tuning.foilAndMotes;
-          ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          const ribbons = p.isBadge ? 2 : p.compact ? 4 : Math.round(3 + aTier * 1.4);
-          for (let i = 0; i < ribbons; i++) {
-            const rx = ((i + 0.5) / ribbons) * p.width + Math.sin(a.phase * 0.7 + i * 1.35) * (p.width * 0.07);
-            const rw = p.width * (0.09 + 0.045 * Math.sin(a.phase + i));
-            const topY = p.height * (0.03 + 0.09 * Math.sin(a.phase * 0.55 + i * 1.8));
-            const botY = p.height * (0.68 + 0.16 * Math.cos(a.phase * 0.45 + i));
-            const rg = ctx.createLinearGradient(rx, topY, rx, botY);
-            rg.addColorStop(0, 'rgba(16, 185, 129, 0)');
-            rg.addColorStop(0.38, `rgba(45, 212, 191, ${(0.17 * aAmt).toFixed(3)})`);
-            rg.addColorStop(0.68, `rgba(110, 231, 183, ${(0.22 * aAmt).toFixed(3)})`);
-            rg.addColorStop(1, 'rgba(16, 185, 129, 0)');
-            ctx.fillStyle = rg;
-            ctx.fillRect(rx - rw * 0.5, topY, rw, botY - topY);
+          const auTierKey = Math.min(5, Math.max(1, Math.round(aTier))) as AuraTierKey;
+          const auCfg = gc.auras.aurora.tiers[auTierKey];
+          const auStyleMode: AuroraStyleMode = gc.applyGlobally
+            ? (auCfg?.aurora?.styleMode ?? 'classic')
+            : 'classic';
 
-            // Delicate vertical northern-light filament lines (T2+)
-            if (aTier >= 1.8 && !p.isBadge) {
-              ctx.strokeStyle = `rgba(153, 246, 228, ${(0.18 * aAmt).toFixed(3)})`;
-              ctx.lineWidth = 0.7;
-              ctx.beginPath();
-              ctx.moveTo(rx, topY + 8);
-              ctx.lineTo(rx + Math.sin(a.phase * 0.8 + i) * 3, botY - 8);
+          if (auStyleMode === 'classic') {
+            // Preserved Classic (Original): Flowing Vertical Bars, Filaments & Dial
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            const ribbons = p.isBadge ? 2 : p.compact ? 4 : Math.round(3 + aTier * 1.4);
+            for (let i = 0; i < ribbons; i++) {
+              const rx = ((i + 0.5) / ribbons) * p.width + Math.sin(a.phase * 0.7 + i * 1.35) * (p.width * 0.07);
+              const rw = p.width * (0.09 + 0.045 * Math.sin(a.phase + i));
+              const topY = p.height * (0.03 + 0.09 * Math.sin(a.phase * 0.55 + i * 1.8));
+              const botY = p.height * (0.68 + 0.16 * Math.cos(a.phase * 0.45 + i));
+              const rg = ctx.createLinearGradient(rx, topY, rx, botY);
+              rg.addColorStop(0, 'rgba(16, 185, 129, 0)');
+              rg.addColorStop(0.38, `rgba(45, 212, 191, ${(0.17 * aAmt).toFixed(3)})`);
+              rg.addColorStop(0.68, `rgba(110, 231, 183, ${(0.22 * aAmt).toFixed(3)})`);
+              rg.addColorStop(1, 'rgba(16, 185, 129, 0)');
+              ctx.fillStyle = rg;
+              ctx.fillRect(rx - rw * 0.5, topY, rw, botY - topY);
+
+              // Delicate vertical northern-light filament lines (T2+)
+              if (aTier >= 1.8 && !p.isBadge) {
+                ctx.strokeStyle = `rgba(153, 246, 228, ${(0.18 * aAmt).toFixed(3)})`;
+                ctx.lineWidth = 0.7;
+                ctx.beginPath();
+                ctx.moveTo(rx, topY + 8);
+                ctx.lineTo(rx + Math.sin(a.phase * 0.8 + i) * 3, botY - 8);
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          } else {
+            // Classic Refined: Soft Feathered S-Curved Aurora Veils + Undulating Ionized Hem
+            // + Tapered Geomagnetic Filaments — zero hard box edges, blends seamlessly with all Auras.
+            const hasOtherColorAura = CONDENSED_ESSENCE_ORDER.some(
+              (id) =>
+                id !== 'aurora' &&
+                id !== 'solaris' &&
+                id !== 'mercury' &&
+                id !== 'singularity' &&
+                id !== 'kotodama' &&
+                (tl[id] ?? 0) >= 0.7 &&
+                (!gc.applyGlobally || gc.auras[id].enabled)
+            );
+            const profile = getAuroraClassicRefinedProfile(aTier);
+            const auSpeed = gc.applyGlobally ? Math.max(0.2, auCfg?.speed ?? 1.0) : 1.0;
+            const auSpread = gc.applyGlobally ? (auCfg?.spread ?? 1.0) : 1.0;
+            const auCenterClear = gc.applyGlobally ? (auCfg?.centerClear ?? 0.62) : 0.62;
+            const auIntensity = gc.applyGlobally
+              ? Math.min(2.0, Math.max(0.15, auCfg?.intensity ?? 1.0))
+              : 1.0;
+            const auPhase = a.phase * auSpeed;
+            const pal = resolveAuroraClassicPalette(
+              auCfg?.hex,
+              gc.applyGlobally ? (auCfg?.colorTintStrength ?? 0) : 0
+            );
+            const mixChannel = (c1: number, c2: number, t: number) => Math.round(c1 + (c2 - c1) * t);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const veilCount = p.isBadge
+              ? 2
+              : p.compact
+                ? Math.max(3, Math.round(profile.veilCount * 0.72))
+                : profile.veilCount;
+            const masterAmt = aAmt * Math.min(1.45, 0.72 + auIntensity * 0.34);
+
+            // 1) Softly feathered S-curved atmospheric aurora veils (3 concentric Gaussian passes)
+            for (let i = 0; i < veilCount; i++) {
+              const v = sampleRefinedAuroraVeil({
+                index: i,
+                count: veilCount,
+                phase: auPhase,
+                tier: aTier,
+                width: p.width,
+                height: p.height,
+                spread: auSpread,
+                centerClear: auCenterClear,
+                hasOtherColorAura,
+                pointerX: ptr.curX,
+                pointerY: ptr.curY,
+                compact: p.compact,
+              });
+
+              const midR = mixChannel(pal.emeraldMid.r, pal.tealBody.r, v.hueMix);
+              const midG = mixChannel(pal.emeraldMid.g, pal.tealBody.g, v.hueMix);
+              const midB = mixChannel(pal.emeraldMid.b, pal.tealBody.b, v.hueMix);
+              const topR = mixChannel(pal.tealBody.r, pal.arcticTop.r, profile.upperSpectralRatio);
+              const topG = mixChannel(pal.tealBody.g, pal.arcticTop.g, profile.upperSpectralRatio);
+              const topB = mixChannel(pal.tealBody.b, pal.arcticTop.b, profile.upperSpectralRatio);
+
+              const veilAlpha = v.alpha * masterAmt;
+              const gradStartY = Math.min(p.height, v.yBot + (v.yBot - v.yTop) * 0.08);
+              const strokePasses: ReadonlyArray<{ width: number; gain: number; coreBoost: number }> = [
+                { width: v.outerWidth, gain: 0.115, coreBoost: 0.0 },
+                { width: v.midWidth, gain: 0.175, coreBoost: 0.35 },
+                { width: v.coreWidth, gain: 0.215, coreBoost: 0.85 },
+              ];
+
+              for (let pass = 0; pass < strokePasses.length; pass++) {
+                const sp = strokePasses[pass];
+                const passAlpha = Math.min(0.42, veilAlpha * sp.gain);
+                if (passAlpha < 0.004) continue;
+
+                const lowR = mixChannel(midR, pal.mintCore.r, sp.coreBoost);
+                const lowG = mixChannel(midG, pal.mintCore.g, sp.coreBoost);
+                const lowB = mixChannel(midB, pal.mintCore.b, sp.coreBoost);
+
+                const vg = ctx.createLinearGradient(v.xBot, gradStartY, v.xTop, v.yTop);
+                vg.addColorStop(0, `rgba(${lowR}, ${lowG}, ${lowB}, 0)`);
+                vg.addColorStop(0.16, `rgba(${lowR}, ${lowG}, ${lowB}, ${passAlpha.toFixed(3)})`);
+                vg.addColorStop(0.46, `rgba(${midR}, ${midG}, ${midB}, ${(passAlpha * 0.78).toFixed(3)})`);
+                vg.addColorStop(0.78, `rgba(${topR}, ${topG}, ${topB}, ${(passAlpha * 0.34).toFixed(3)})`);
+                vg.addColorStop(1, `rgba(${topR}, ${topG}, ${topB}, 0)`);
+
+                ctx.strokeStyle = vg;
+                ctx.lineWidth = sp.width;
+                ctx.beginPath();
+                ctx.moveTo(v.xBot, v.yBot);
+                ctx.bezierCurveTo(v.cp1X, v.cp1Y, v.cp2X, v.cp2Y, v.xTop, v.yTop);
+                ctx.stroke();
+              }
+            }
+
+            // 2) Undulating lower ionization curtain hem (delicate floating aurora horizon ribbon)
+            if (!p.isBadge && profile.hemGlowAlpha > 0.05) {
+              const multiMul = computeMultiAuraBlendFactor(hasOtherColorAura, aTier);
+              const hemAmt = profile.hemGlowAlpha * masterAmt * multiMul;
+              const steps = 10;
+              const pts: Array<{ x: number; y: number }> = [];
+              for (let s = 0; s <= steps; s++) {
+                const u = 0.06 + (s / steps) * 0.88;
+                pts.push({
+                  x: u * p.width,
+                  y: sampleAuroraCurtainHemY(u, auPhase, ptr.curY) * p.height,
+                });
+              }
+
+              const traceHem = () => {
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let s = 1; s < pts.length - 1; s++) {
+                  const mx = (pts[s].x + pts[s + 1].x) * 0.5;
+                  const my = (pts[s].y + pts[s + 1].y) * 0.5;
+                  ctx.quadraticCurveTo(pts[s].x, pts[s].y, mx, my);
+                }
+                const last = pts[pts.length - 1];
+                ctx.lineTo(last.x, last.y);
+              };
+
+              const hemGradOuter = ctx.createLinearGradient(0, 0, p.width, 0);
+              hemGradOuter.addColorStop(0, `rgba(${pal.emeraldMid.r}, ${pal.emeraldMid.g}, ${pal.emeraldMid.b}, 0)`);
+              hemGradOuter.addColorStop(0.22, `rgba(${pal.emeraldMid.r}, ${pal.emeraldMid.g}, ${pal.emeraldMid.b}, ${(0.18 * hemAmt).toFixed(3)})`);
+              hemGradOuter.addColorStop(0.5, `rgba(${pal.tealBody.r}, ${pal.tealBody.g}, ${pal.tealBody.b}, ${(0.13 * hemAmt).toFixed(3)})`);
+              hemGradOuter.addColorStop(0.78, `rgba(${pal.emeraldMid.r}, ${pal.emeraldMid.g}, ${pal.emeraldMid.b}, ${(0.18 * hemAmt).toFixed(3)})`);
+              hemGradOuter.addColorStop(1, `rgba(${pal.emeraldMid.r}, ${pal.emeraldMid.g}, ${pal.emeraldMid.b}, 0)`);
+              ctx.strokeStyle = hemGradOuter;
+              ctx.lineWidth = p.compact ? 12 : 22;
+              traceHem();
+              ctx.stroke();
+
+              const hemGradCore = ctx.createLinearGradient(0, 0, p.width, 0);
+              hemGradCore.addColorStop(0, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, 0)`);
+              hemGradCore.addColorStop(0.24, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, ${(0.30 * hemAmt).toFixed(3)})`);
+              hemGradCore.addColorStop(0.5, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, ${(0.19 * hemAmt).toFixed(3)})`);
+              hemGradCore.addColorStop(0.76, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, ${(0.30 * hemAmt).toFixed(3)})`);
+              hemGradCore.addColorStop(1, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, 0)`);
+              ctx.strokeStyle = hemGradCore;
+              ctx.lineWidth = p.compact ? 2.2 : 3.8;
+              traceHem();
               ctx.stroke();
             }
-          }
-          ctx.restore();
 
-          // T3+ Sweeping Cyan Precision Dial Ticks
+            // 3) Delicate vertically tapered geomagnetic shimmer filaments (T2+)
+            if (profile.filamentCount > 0 && !p.isBadge) {
+              const filCount = p.compact
+                ? Math.max(2, Math.round(profile.filamentCount * 0.7))
+                : profile.filamentCount;
+              for (let i = 0; i < filCount; i++) {
+                const fil = sampleRefinedAuroraFilament({
+                  index: i,
+                  count: filCount,
+                  phase: auPhase,
+                  tier: aTier,
+                  width: p.width,
+                  height: p.height,
+                  centerClear: auCenterClear,
+                  hasOtherColorAura,
+                  pointerX: ptr.curX,
+                  pointerY: ptr.curY,
+                  compact: p.compact,
+                });
+                const fAlpha = Math.min(0.45, fil.alpha * masterAmt);
+                const fg = ctx.createLinearGradient(fil.xBot, fil.yBot, fil.xTop, fil.yTop);
+                fg.addColorStop(0, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, 0)`);
+                fg.addColorStop(0.24, `rgba(${pal.mintCore.r}, ${pal.mintCore.g}, ${pal.mintCore.b}, ${fAlpha.toFixed(3)})`);
+                fg.addColorStop(0.64, `rgba(${pal.arcticTop.r}, ${pal.arcticTop.g}, ${pal.arcticTop.b}, ${(fAlpha * 0.68).toFixed(3)})`);
+                fg.addColorStop(1, `rgba(${pal.arcticTop.r}, ${pal.arcticTop.g}, ${pal.arcticTop.b}, 0)`);
+                ctx.strokeStyle = fg;
+                ctx.lineWidth = fil.lineWidth;
+                ctx.beginPath();
+                ctx.moveTo(fil.xBot, fil.yBot);
+                ctx.bezierCurveTo(fil.cp1X, fil.cp1Y, fil.cp2X, fil.cp2Y, fil.xTop, fil.yTop);
+                ctx.stroke();
+              }
+            }
+
+            ctx.restore();
+          }
+
+          // T3+ Sweeping Cyan Precision Dial Ticks (iconic classic anchor)
           if (aTier >= 2.5 && !p.isBadge) {
             const rAmt = Math.min(1, (aTier - 2.3) / 2.2) * p.tuning.foilAndMotes;
             const ticks = p.compact ? 48 : 96;
@@ -1134,10 +1671,10 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         // Solaris now renders exclusively via the global VGPU Flare Rim shader overlay.
 
         // ---------------------------------------------------------------------
-        // LAYER 2E: RANK II · TSUKIYOMI (Pure Lunar Indigo Enamel Crescent + Mist)
-        // Strictly lunar & reading motifs (zero audio waves, distinct from Hibiki!)
+        // LAYER 2E: RANK II · TSUKIYOMI (Classic Original: Lunar Indigo Enamel Crescent + Mist)
+        // Rendered untouched when Tsukiyomi is in 'classic' mode; skipped when Lunar Illumination is live.
         // ---------------------------------------------------------------------
-        if (tl.tsukiyomi >= 0.7 && p.tuning.foilAndMotes > 0.04) {
+        if (!p.tsukiyomiLive && tl.tsukiyomi >= 0.7 && p.tuning.foilAndMotes > 0.04) {
           const tTier = tl.tsukiyomi;
           const tAmt = Math.min(1, (tTier - 0.5) / 3.4) * p.tuning.foilAndMotes;
           const mx = cx + ptr.curX * p.width * 0.06;
@@ -1617,43 +2154,87 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         }
 
         // ---------------------------------------------------------------------
-        // LAYER 2L: RANK IV · AETHER (Crystalline Depth — WebGL2 primary!)
-        // Deprecated old Kotodama pearl gradient & spirit motes completely.
-        // Lightweight Canvas2D crystal-facet fallback renders ONLY when WebGL2
-        // is unavailable (e.g. tiny badge or saturated context pool).
+        // LAYER 2L: RANK IV · AETHER 「言霊」 (Original Classic Iridescent Jade-Opal Sheen & Motes)
+        // Rendered cleanly on the original 6×7 B-spline mesh; Alchemy / LiquidGlass live in the
+        // separate Aether Effect Lab tool (via `aetherModeOverride`).
         // ---------------------------------------------------------------------
-        if (tl.kotodama >= 0.7 && !p.aetherLive) {
-          const aTier = tl.kotodama;
-          const aAmt = Math.min(1, (aTier - 0.5) / 3.5);
-          const px = ptr.curX * p.width * 0.04;
-          const py = ptr.curY * p.height * 0.04;
+        if (!p.aetherLive && tl.kotodama >= 0.7 && p.tuning.foilAndMotes > 0.04) {
+          const kTier = tl.kotodama;
+          const kAmt = Math.min(1, (kTier - 0.5) / 3.5) * p.tuning.foilAndMotes;
+
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
-          const shards: Array<Array<[number, number]>> = [
-            [
-              [p.width * 0.72 + px, p.height * 0.12 + py],
-              [p.width * 0.88 + px, p.height * 0.22 + py],
-              [p.width * 0.78 + px, p.height * 0.37 + py],
-              [p.width * 0.64 + px, p.height * 0.26 + py],
-            ],
-            [
-              [p.width * 0.14 - px, p.height * 0.62 - py],
-              [p.width * 0.28 - px, p.height * 0.72 - py],
-              [p.width * 0.20 - px, p.height * 0.86 - py],
-              [p.width * 0.08 - px, p.height * 0.74 - py],
-            ],
-          ];
-          for (const pts of shards) {
+
+          // 1) Iridescent mother-of-pearl diagonal sheen wave (jade-teal -> pearl -> pale orchid)
+          const sweepOff = (Math.sin(a.phase * 0.45) * 0.25 + ptr.curX * 0.35) * p.width;
+          const sheen = ctx.createLinearGradient(
+            sweepOff - p.width * 0.2,
+            0,
+            p.width + sweepOff + p.width * 0.2,
+            p.height
+          );
+          sheen.addColorStop(0, 'rgba(45, 212, 191, 0)');
+          sheen.addColorStop(0.28, `rgba(94, 234, 212, ${(0.16 * kAmt).toFixed(3)})`);
+          sheen.addColorStop(0.5, `rgba(236, 254, 255, ${(0.22 * kAmt).toFixed(3)})`);
+          sheen.addColorStop(0.72, `rgba(245, 208, 254, ${(0.18 * kAmt).toFixed(3)})`);
+          sheen.addColorStop(1, 'rgba(167, 243, 208, 0)');
+          ctx.fillStyle = sheen;
+          ctx.fillRect(0, 0, p.width, p.height);
+
+          // 2) Delicate concentric Kotodama spirit halo rings (T3+)
+          if (kTier >= 2.6 && !p.isBadge) {
+            const ringAmt = Math.min(1, (kTier - 2.4) / 2.2) * kAmt;
+            const r1 = p.width * 0.33;
+            const r2 = p.width * 0.39;
+            ctx.strokeStyle = `rgba(153, 246, 228, ${(0.34 * ringAmt).toFixed(3)})`;
+            ctx.lineWidth = p.compact ? 0.8 : 1.15;
             ctx.beginPath();
-            pts.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-            ctx.closePath();
-            ctx.fillStyle = `rgba(186, 230, 253, ${(0.08 * aAmt).toFixed(3)})`;
-            ctx.fill();
-            ctx.strokeStyle = `rgba(224, 242, 254, ${(0.52 * aAmt).toFixed(3)})`;
-            ctx.lineWidth = p.compact ? 0.7 : 1.0;
+            ctx.arc(cx, cy, r1, a.phase * 0.12, a.phase * 0.12 + Math.PI * 1.45);
             ctx.stroke();
+
+            ctx.strokeStyle = `rgba(245, 208, 254, ${(0.28 * ringAmt).toFixed(3)})`;
+            ctx.lineWidth = p.compact ? 0.65 : 0.9;
+            ctx.setLineDash([3, 7]);
+            ctx.beginPath();
+            ctx.arc(cx, cy, r2, -a.phase * 0.09, -a.phase * 0.09 + Math.PI * 1.65);
+            ctx.stroke();
+            ctx.setLineDash([]);
           }
+
+          // 3) Floating iridescent jade & opal diamond motes
+          const moteCount = p.isBadge ? 2 : Math.round((3 + kTier * 2.2) * (p.compact ? 0.55 : 1));
+          for (let i = 0; i < moteCount; i++) {
+            const seed = i * 47.1;
+            const cyc = (a.phase * (0.065 + (i % 3) * 0.02) + i * 0.17) % 1;
+            const mx = (((i * 0.31 + Math.sin(a.phase * 0.48 + seed) * 0.07) % 1) + 1) % 1 * p.width;
+            const my = (1 - cyc) * p.height;
+            const pulse = 0.45 + 0.55 * Math.sin(a.phase * 1.4 + seed);
+            const mr = (p.compact ? 1.8 : 3.1) * (0.7 + (i % 3) * 0.22);
+            const isOpal = i % 2 === 0;
+            ctx.fillStyle = isOpal
+              ? `rgba(245, 208, 254, ${(0.48 * pulse * kAmt).toFixed(3)})`
+              : `rgba(153, 246, 228, ${(0.52 * pulse * kAmt).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(mx, my - mr);
+            ctx.lineTo(mx + mr * 0.72, my);
+            ctx.lineTo(mx, my + mr);
+            ctx.lineTo(mx - mr * 0.72, my);
+            ctx.closePath();
+            ctx.fill();
+          }
+
           ctx.restore();
+
+          // Subtle T4+ etched Kotodama emblem in top-right
+          if (kTier >= 3.8 && !p.compact) {
+            ctx.save();
+            ctx.font = `600 11px ${KANJI_STACK}`;
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = 'rgba(204, 251, 241, 0.76)';
+            ctx.fillText('言', p.width - 16, 15);
+            ctx.restore();
+          }
         }
 
         // ---------------------------------------------------------------------
@@ -1779,6 +2360,9 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
           fgCanvasRef.current &&
             ((p.bhLive && tl.singularity >= 0.6) ||
               (p.aetherLive && tl.kotodama >= 0.7) ||
+              (p.sakuraLive && tl.sakura >= 0.7) ||
+              (p.auroraLive && tl.aurora >= 0.7) ||
+              (p.tsukiyomiLive && tl.tsukiyomi >= 0.7) ||
               (p.mercLive &&
                 tl.mercury >= 0.7 &&
                 (gc.mercuryMaterialMode ?? 'anodized') !== 'bevel_only'))
@@ -2244,8 +2828,14 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
               }
             }
           } else {
-            // Subtle physical engraved drop shadow for Sumi, Eclipse & T4+
-            if (isPureSumi || maxLvl >= 3.5) {
+            const useAetherWebglKanji =
+              p.aetherKanjiLive &&
+              !p.isBadge &&
+              (p.tiers.kotodama ?? 0) >= 1 &&
+              (!gc.applyGlobally || gc.auras.kotodama.enabled);
+
+            // Subtle physical engraved drop shadow for Sumi, Eclipse & T4+ (skipped when Aether WebGL2 Kanji renders its own SDF shadow)
+            if (!useAetherWebglKanji && (isPureSumi || maxLvl >= 3.5)) {
               ctx.save();
               ctx.globalAlpha = fillAlpha * 0.68;
               ctx.fillStyle = '#020205';
@@ -2267,9 +2857,9 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
                 ctx.fillStyle = rgbToHex(rb2);
                 ctx.fillText(glyph, cx + 1.4 * blurScale, cy);
                 ctx.restore();
-              } else {
+              } else if (!useAetherWebglKanji || hasVisibleMeshAura) {
                 ctx.save();
-                ctx.globalAlpha = fillAlpha;
+                ctx.globalAlpha = fillAlpha * (useAetherWebglKanji ? 0.55 : 1.0);
                 ctx.shadowColor = `rgba(${accentRgb[0]},${accentRgb[1]},${accentRgb[2]},${Math.min(0.95, 0.54 + neon * 0.32).toFixed(3)})`;
                 ctx.shadowBlur = (14 + neon * 26) * blurScale;
                 ctx.fillStyle = `rgba(${accentRgb[0]},${accentRgb[1]},${accentRgb[2]},${Math.min(0.84, 0.24 + neon * 0.3).toFixed(3)})`;
@@ -2278,45 +2868,47 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
               }
             }
 
-            // Main crisp glyph fill
-            ctx.save();
-            ctx.globalAlpha = fillAlpha;
-            const kGrad = ctx.createLinearGradient(
-              cx - fontSize * 0.45 + ptr.curX * 22,
-              cy - fontSize * 0.45,
-              cx + fontSize * 0.45 + ptr.curX * 22,
-              cy + fontSize * 0.45
-            );
-            if (hasRainbowNeon && tl.celestial >= 1.8) {
-              kGrad.addColorStop(0.0, rgbToHex(mixRgb([255, 255, 255], rb1, 0.68)));
-              kGrad.addColorStop(0.32, '#ffffff');
-              kGrad.addColorStop(0.6, rgbToHex(mixRgb([255, 255, 255], rb2, 0.64)));
-              kGrad.addColorStop(1.0, rgbToHex(mixRgb([255, 255, 255], rb3, 0.72)));
-            } else if (isPureSumi) {
-              kGrad.addColorStop(0.0, '#faf5ee');
-              kGrad.addColorStop(1.0, '#e3d6c8');
-            } else if (maxLvl < 1.5) {
-              // T1 Flicker: warm ivory ink fill
-              kGrad.addColorStop(0.0, '#fffdf9');
-              kGrad.addColorStop(1.0, '#e6e2da');
-            } else {
-              const tintMix = Math.min(0.56, Math.max(0, (maxLvl - 1.3) * 0.14));
-              kGrad.addColorStop(0, rgbToHex(mixRgb([255, 255, 255], secRgb, tintMix * 0.65)));
-              kGrad.addColorStop(1, rgbToHex(mixRgb([244, 246, 252], accentRgb, tintMix)));
-            }
-            ctx.fillStyle = kGrad;
-            ctx.fillText(glyph, cx, cy);
+            // Main crisp glyph fill (suppressed when Aether's Oil-Slick Liquid-Chrome Kanji owns zIndex:4!)
+            if (!useAetherWebglKanji) {
+              ctx.save();
+              ctx.globalAlpha = fillAlpha;
+              const kGrad = ctx.createLinearGradient(
+                cx - fontSize * 0.45 + ptr.curX * 22,
+                cy - fontSize * 0.45,
+                cx + fontSize * 0.45 + ptr.curX * 22,
+                cy + fontSize * 0.45
+              );
+              if (hasRainbowNeon && tl.celestial >= 1.8) {
+                kGrad.addColorStop(0.0, rgbToHex(mixRgb([255, 255, 255], rb1, 0.68)));
+                kGrad.addColorStop(0.32, '#ffffff');
+                kGrad.addColorStop(0.6, rgbToHex(mixRgb([255, 255, 255], rb2, 0.64)));
+                kGrad.addColorStop(1.0, rgbToHex(mixRgb([255, 255, 255], rb3, 0.72)));
+              } else if (isPureSumi) {
+                kGrad.addColorStop(0.0, '#faf5ee');
+                kGrad.addColorStop(1.0, '#e3d6c8');
+              } else if (maxLvl < 1.5) {
+                // T1 Flicker: warm ivory ink fill
+                kGrad.addColorStop(0.0, '#fffdf9');
+                kGrad.addColorStop(1.0, '#e6e2da');
+              } else {
+                const tintMix = Math.min(0.56, Math.max(0, (maxLvl - 1.3) * 0.14));
+                kGrad.addColorStop(0, rgbToHex(mixRgb([255, 255, 255], secRgb, tintMix * 0.65)));
+                kGrad.addColorStop(1, rgbToHex(mixRgb([244, 246, 252], accentRgb, tintMix)));
+              }
+              ctx.fillStyle = kGrad;
+              ctx.fillText(glyph, cx, cy);
 
-            // T4+ engraved kanji edge specular catch (Grain Light Card!)
-            if (maxLvl >= 3.5 && !p.compact) {
-              ctx.shadowBlur = 0;
-              ctx.lineWidth = isPureSumi ? 0.6 : 0.9;
-              ctx.strokeStyle = hasRainbowNeon
-                ? 'rgba(255,255,255,0.72)'
-                : `rgba(255,255,255,${(0.28 + Math.abs(ptr.curX) * 0.34).toFixed(3)})`;
-              ctx.strokeText(glyph, cx, cy);
+              // T4+ engraved kanji edge specular catch (Grain Light Card!)
+              if (maxLvl >= 3.5 && !p.compact) {
+                ctx.shadowBlur = 0;
+                ctx.lineWidth = isPureSumi ? 0.6 : 0.9;
+                ctx.strokeStyle = hasRainbowNeon
+                  ? 'rgba(255,255,255,0.72)'
+                  : `rgba(255,255,255,${(0.28 + Math.abs(ptr.curX) * 0.34).toFixed(3)})`;
+                ctx.strokeText(glyph, cx, cy);
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
         }
 
@@ -2638,9 +3230,12 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
   const isSumiDominant = tiers.sumi >= 2 && tiers.sumi >= maxT;
   const isSolarisDominant = tiers.solaris >= 1 && cols.dominantId === 'solaris';
   const isMercuryDominant = tiers.mercury >= 1 && cols.dominantId === 'mercury';
-  const isAetherDominant = tiers.kotodama >= 1 && cols.dominantId === 'kotodama';
+  const isAetherLabDominant =
+    (aetherModeOverride === 'alchemy' || aetherModeOverride === 'liquid_glass') &&
+    tiers.kotodama >= 1 &&
+    cols.dominantId === 'kotodama';
   const outerGlowStrength =
-    maxT === 0 || isSumiDominant || isSolarisDominant || isMercuryDominant || isAetherDominant
+    maxT === 0 || isSumiDominant || isSolarisDominant || isMercuryDominant || isAetherLabDominant
       ? 0
       : Math.min(0.85, (maxT / 5) * tuning.vibrancy * (isInspect ? 0.92 : 0.45));
 
@@ -2651,7 +3246,10 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
 
   return (
     <div
-      onClick={onClick}
+      onClick={() => {
+        if ((tiers.kotodama ?? 0) >= 1) setAetherSweepTick((n) => n + 1);
+        onClick?.();
+      }}
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -2683,6 +3281,104 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
         className="aura3-card-canvas"
         style={{ width, height, borderRadius: radius }}
       />
+
+      {/* Sakura Cosmic Nebula — Optional WebGL2 variant (Classic is default) */}
+      {!isBadge &&
+        tiers.sakura >= 1 &&
+        (!gCfg.applyGlobally || gCfg.auras.sakura.enabled) &&
+        (() => {
+          const skKey = Math.min(5, Math.max(1, Math.round(tiers.sakura))) as AuraTierKey;
+          const skCfg = gCfg.auras.sakura.tiers[skKey];
+          const skParams = gCfg.applyGlobally
+            ? (skCfg.sakura ?? createDefaultSakuraShaderParams(skKey))
+            : createDefaultSakuraShaderParams(skKey);
+          if ((skParams.styleMode ?? 'classic') !== 'cosmic_nebula') {
+            return null;
+          }
+          const hasOtherColorAura = CONDENSED_ESSENCE_ORDER.some(
+            (id) =>
+              id !== 'sakura' &&
+              id !== 'solaris' &&
+              id !== 'mercury' &&
+              id !== 'singularity' &&
+              (tiers[id] ?? 0) >= 1 &&
+              (!gCfg.applyGlobally || gCfg.auras[id].enabled)
+          );
+          return (
+            <SakuraNebulaCanvas
+              width={width}
+              height={height}
+              borderRadius={radius}
+              tier={skKey}
+              hasOtherColorAura={hasOtherColorAura}
+              intensity={gCfg.applyGlobally ? skCfg.intensity : 1.0}
+              speed={gCfg.applyGlobally ? skCfg.speed : 1.0}
+              centerClear={gCfg.applyGlobally ? skCfg.centerClear : 0.62}
+              tintColor={hexToNormalizedRgb(skCfg.hex)}
+              tintStrength={gCfg.applyGlobally ? skCfg.colorTintStrength : 0.0}
+              nebulaDepth={skParams.nebulaDepth}
+              mistDensity={skParams.mistDensity}
+              petalDensity={skParams.petalDensity}
+              trailLength={skParams.trailLength}
+              blossomBloom={skParams.blossomBloom}
+              starlightDust={skParams.starlightDust}
+              pointerRef={activePointerRef}
+              compact={isCompactRender}
+              bypassPoolLimit={bypassSakuraPoolLimit}
+              onAvailabilityChange={setSakuraLive}
+            />
+          );
+        })()}
+
+      {/* Aurora Borealis Curtains — Optional WebGL2 variant (Classic is default) */}
+      {!isBadge &&
+        tiers.aurora >= 1 &&
+        (!gCfg.applyGlobally || gCfg.auras.aurora.enabled) &&
+        (() => {
+          const auKey = Math.min(5, Math.max(1, Math.round(tiers.aurora))) as AuraTierKey;
+          const auCfg = gCfg.auras.aurora.tiers[auKey];
+          const auParams = gCfg.applyGlobally
+            ? (auCfg.aurora ?? createDefaultAuroraShaderParams(auKey))
+            : createDefaultAuroraShaderParams(auKey);
+          if ((auParams.styleMode ?? 'classic') !== 'borealis') {
+            return null;
+          }
+          const hasOtherColorAura = CONDENSED_ESSENCE_ORDER.some(
+            (id) =>
+              id !== 'aurora' &&
+              id !== 'solaris' &&
+              id !== 'mercury' &&
+              id !== 'singularity' &&
+              (tiers[id] ?? 0) >= 1 &&
+              (!gCfg.applyGlobally || gCfg.auras[id].enabled)
+          );
+          return (
+            <AuroraBorealisCanvas
+              width={width}
+              height={height}
+              borderRadius={radius}
+              tier={auKey}
+              hasOtherColorAura={hasOtherColorAura}
+              intensity={gCfg.applyGlobally ? auCfg.intensity : 1.0}
+              speed={gCfg.applyGlobally ? auCfg.speed : 1.0}
+              centerClear={gCfg.applyGlobally ? auCfg.centerClear : 0.62}
+              tintColor={hexToNormalizedRgb(auCfg.hex)}
+              tintStrength={gCfg.applyGlobally ? auCfg.colorTintStrength : 0.0}
+              curtainDepth={auParams.curtainDepth}
+              rayFineStructure={auParams.rayFineStructure}
+              ribbonFlow={auParams.ribbonFlow}
+              spectralShift={auParams.spectralShift}
+              zenithBloom={auParams.zenithBloom}
+              polarStars={auParams.polarStars}
+              pointerRef={activePointerRef}
+              compact={isCompactRender}
+              bypassPoolLimit={bypassAuroraPoolLimit}
+              onAvailabilityChange={setAuroraLive}
+            />
+          );
+        })()}
+
+      {/* Tsukiyomi Lunar Illumination deprecated — Tsukiyomi renders in its classic original Canvas2D form. */}
 
       {/* Real VGPU `optimized-black-hole` WebGL2 gravitational-lensing shader for Singularity */}
       {!isBadge &&
@@ -2809,8 +3505,9 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
           );
         })()}
 
-      {/* Aether — Crystalline Depth (WebGL2 Maxime Heckel Optical Refraction & 6-Band Dispersion) */}
+      {/* Aether Alchemy / LiquidGlass — Rendered ONLY inside the separate Aether Effect Lab tool via `aetherModeOverride` */}
       {!isBadge &&
+        (aetherModeOverride === 'alchemy' || aetherModeOverride === 'liquid_glass') &&
         tiers.kotodama >= 1 &&
         (!gCfg.applyGlobally || gCfg.auras.kotodama.enabled) &&
         (() => {
@@ -2826,38 +3523,93 @@ export const AuraEvolutionCard: React.FC<AuraEvolutionCardProps> = ({
               (tiers[id] ?? 0) >= 1 &&
               (!gCfg.applyGlobally || gCfg.auras[id].enabled)
           );
+          if (aetherModeOverride === 'liquid_glass') {
+            return (
+              <AetherLiquidGlass
+                width={width}
+                height={height}
+                borderRadius={radius}
+                tier={aKey}
+                char={char}
+                hasUnderlyingAura={hasUnderlyingAura}
+                intensity={gCfg.applyGlobally ? aCfg.intensity : 1.0}
+                speed={gCfg.applyGlobally ? aCfg.speed : 1.0}
+                tintColor={hexToNormalizedRgb(aCfg.hex)}
+                tintStrength={gCfg.applyGlobally ? aCfg.colorTintStrength : 0.0}
+                facetDepth={ap.facetDepth}
+                refraction={ap.refraction}
+                dispersion={ap.dispersion}
+                crystalClarity={ap.crystalClarity}
+                edgeGleam={ap.edgeGleam}
+                parallax={ap.parallax}
+                tiltStrengthDeg={globalTiltDeg}
+                pointerRef={activePointerRef}
+                compact={isCompactRender}
+                onAvailabilityChange={setAetherLive}
+              />
+            );
+          }
+
+          const mKeyCheck = Math.min(5, Math.max(1, Math.round(tiers.mercury || 1))) as AuraTierKey;
+          const mFontCheck = gCfg.applyGlobally
+            ? (gCfg.auras.mercury.tiers[mKeyCheck].mercuryFont ??
+              createDefaultMercuryFontParams(mKeyCheck))
+            : createDefaultMercuryFontParams(mKeyCheck);
+          const mercuryOwnsKanji =
+            (tiers.mercury ?? 0) >= 1 &&
+            (!gCfg.applyGlobally || gCfg.auras.mercury.enabled) &&
+            Boolean(mFontCheck.enabled && mFontCheck.intensity > 0.01);
+
           return (
-            <AetherCrystalCanvas
+            <AetherAlchemyCanvas
               width={width}
               height={height}
               borderRadius={radius}
               tier={aKey}
-              sourceCanvasRef={canvasRef}
+              char={char}
               hasUnderlyingAura={hasUnderlyingAura}
+              suppressKanji={mercuryOwnsKanji}
               intensity={gCfg.applyGlobally ? aCfg.intensity : 1.0}
               speed={gCfg.applyGlobally ? aCfg.speed : 1.0}
               tintColor={hexToNormalizedRgb(aCfg.hex)}
               tintStrength={gCfg.applyGlobally ? aCfg.colorTintStrength : 0.0}
-              facetDepth={ap.facetDepth}
-              refraction={ap.refraction}
-              dispersion={ap.dispersion}
-              crystalClarity={ap.crystalClarity}
-              edgeGleam={ap.edgeGleam}
-              parallax={ap.parallax}
-              tiltStrengthDeg={globalTiltDeg}
+              sealScale={ap.sealScale ?? 1.0}
+              thermalRange={ap.thermalRange ?? 0.9}
+              chromeSaturation={ap.chromeSaturation ?? 1.0}
+              bevelDepth={ap.bevelDepth ?? 1.0}
+              rimGlint={ap.rimGlint ?? 1.0}
+              filmGrain={ap.filmGrain ?? 0.22}
               pointerRef={activePointerRef}
               compact={isCompactRender}
               bypassPoolLimit={bypassAetherPoolLimit}
+              sweepTrigger={aetherSweepTick}
               onAvailabilityChange={setAetherLive}
+              onKanjiLiveChange={setAetherKanjiLive}
             />
           );
         })()}
 
       {/* Foreground Layer 3/4 canvas renders exact kanji + ALL stacked Aura font effects
-          cleanly IN FRONT of Singularity, Aether & Mercury WebGL2 layers with zero doubling! */}
+          cleanly IN FRONT of active WebGL2 layers with zero doubling! */}
       {!isBadge &&
         ((tiers.singularity >= 1 && (!gCfg.applyGlobally || gCfg.auras.singularity.enabled)) ||
-          (tiers.kotodama >= 1 && (!gCfg.applyGlobally || gCfg.auras.kotodama.enabled)) ||
+          ((aetherModeOverride === 'alchemy' || aetherModeOverride === 'liquid_glass') &&
+            tiers.kotodama >= 1 &&
+            (!gCfg.applyGlobally || gCfg.auras.kotodama.enabled)) ||
+          (tiers.sakura >= 1 &&
+            (!gCfg.applyGlobally || gCfg.auras.sakura.enabled) &&
+            ((gCfg.applyGlobally
+              ? gCfg.auras.sakura.tiers[
+                  Math.min(5, Math.max(1, Math.round(tiers.sakura))) as AuraTierKey
+                ]?.sakura?.styleMode
+              : 'classic') ?? 'classic') === 'cosmic_nebula') ||
+          (tiers.aurora >= 1 &&
+            (!gCfg.applyGlobally || gCfg.auras.aurora.enabled) &&
+            ((gCfg.applyGlobally
+              ? gCfg.auras.aurora.tiers[
+                  Math.min(5, Math.max(1, Math.round(tiers.aurora))) as AuraTierKey
+                ]?.aurora?.styleMode
+              : 'classic') ?? 'classic') === 'borealis') ||
           (tiers.mercury >= 1 &&
             (!gCfg.applyGlobally || gCfg.auras.mercury.enabled) &&
             (gCfg.mercuryMaterialMode ?? 'anodized') !== 'bevel_only')) && (

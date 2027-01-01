@@ -14,6 +14,86 @@ import {
   SOLARIS_FLARE_TIERS,
   type SolarisFlareTierKey,
 } from './solarisFlareStore';
+import {
+  DEFAULT_SPECTRUM_MIXER_PARAMS,
+  type SpectrumMixerParams,
+} from './spectrumAuraMath';
+
+export { DEFAULT_SPECTRUM_MIXER_PARAMS, type SpectrumMixerParams };
+
+/**
+ * Shared background Aura color-blending engine:
+ * - 'spectrum': New living directional light-field engine (12 moving anisotropic optical sources)
+ * - 'classic_mesh': Preserved original 6x7 B-spline static mesh mixer
+ */
+export type BackgroundMixerMode = 'spectrum' | 'classic_mesh';
+
+export const SPECTRUM_MIXER_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  swatch: string;
+  params: SpectrumMixerParams;
+}> = [
+  {
+    id: 'optical_silk',
+    label: 'Optical Silk',
+    swatch: '#e9469f',
+    params: { ...DEFAULT_SPECTRUM_MIXER_PARAMS },
+  },
+  {
+    id: 'prism_jewel',
+    label: 'Prism Jewel',
+    swatch: '#38bdf8',
+    params: {
+      sourceSize: 0.96,
+      motionSpeed: 0.84,
+      blendSoftness: 0.22,
+      colorSeparation: 0.82,
+      vibrancy: 1.32,
+      luminosity: 1.12,
+      pointerInteraction: 1.15,
+      colorVariation: 0.56,
+      edgePrism: 1.12,
+    },
+  },
+  {
+    id: 'velvet_nebula',
+    label: 'Velvet Nebula',
+    swatch: '#a855f7',
+    params: {
+      sourceSize: 1.24,
+      motionSpeed: 0.48,
+      blendSoftness: 0.58,
+      colorSeparation: 0.54,
+      vibrancy: 1.14,
+      luminosity: 0.96,
+      pointerInteraction: 0.85,
+      colorVariation: 0.36,
+      edgePrism: 0.52,
+    },
+  },
+  {
+    id: 'kinetic_lens',
+    label: 'Kinetic Lens',
+    swatch: '#10b981',
+    params: {
+      sourceSize: 1.02,
+      motionSpeed: 1.35,
+      blendSoftness: 0.28,
+      colorSeparation: 0.76,
+      vibrancy: 1.24,
+      luminosity: 1.08,
+      pointerInteraction: 1.4,
+      colorVariation: 0.68,
+      edgePrism: 0.96,
+    },
+  },
+];
+
+function sanitizeBgMixerMode(_val: unknown): BackgroundMixerMode {
+  // Spectrum Light Field deprecated; stick with the original 6×7 B-spline mesh.
+  return 'classic_mesh';
+}
 
 // =============================================================================
 // GLOBAL 14-AURA PER-TIER DESIGNER STORE
@@ -47,7 +127,434 @@ export interface SingularityShaderParams {
   cameraZoom: number; // 0.6..1.5 (1.0 = default framing)
 }
 
+export type AetherStyleMode = 'classic' | 'alchemy' | 'liquid_glass';
+
+export type SakuraStyleMode = 'classic' | 'classic_refined' | 'cosmic_nebula';
+
+export interface SakuraShaderParams {
+  /** Selectable Sakura visual engine: 'classic' (Default Original Sakura), 'classic_refined' (Refined Classic Petals & Rose Breeze), or 'cosmic_nebula' (WebGL2 Nebula). */
+  styleMode?: SakuraStyleMode;
+  /** Volumetric FBM cosmic nebula contrast & swirling dust-lane richness (0.2..1.6). */
+  nebulaDepth: number;
+  /** Layered rose/orchid celestial mist & ionized emission rim sheen (0.1..1.5). */
+  mistDensity: number;
+  /** Luminous 3D-tumbling petal-particle count & brightness multiplier (0.0..1.6). */
+  petalDensity: number;
+  /** Delicate flowing silk stardust ribbons & curved petal comet trails (0.0..1.8). */
+  trailLength: number;
+  /** Ethereal 5-fold astronomical blossom nebula heart & T5 filigree bloom (0.0..1.6). */
+  blossomBloom: number;
+  /** Star-nursery micro-stars & rare 4-point diamond glints (0.0..1.6). */
+  starlightDust: number;
+}
+
+export function createDefaultSakuraShaderParams(tier: AuraTierKey): SakuraShaderParams {
+  const presets: Record<AuraTierKey, SakuraShaderParams> = {
+    1: {
+      styleMode: 'classic',
+      nebulaDepth: 0.52,
+      mistDensity: 0.48,
+      petalDensity: 0.62,
+      trailLength: 0.55,
+      blossomBloom: 0.25,
+      starlightDust: 0.45,
+    },
+    2: {
+      styleMode: 'classic',
+      nebulaDepth: 0.72,
+      mistDensity: 0.68,
+      petalDensity: 0.80,
+      trailLength: 0.78,
+      blossomBloom: 0.50,
+      starlightDust: 0.65,
+    },
+    3: {
+      styleMode: 'classic',
+      nebulaDepth: 0.92,
+      mistDensity: 0.88,
+      petalDensity: 0.96,
+      trailLength: 1.0,
+      blossomBloom: 0.78,
+      starlightDust: 0.86,
+    },
+    4: {
+      styleMode: 'classic',
+      nebulaDepth: 1.12,
+      mistDensity: 1.08,
+      petalDensity: 1.14,
+      trailLength: 1.22,
+      blossomBloom: 1.06,
+      starlightDust: 1.08,
+    },
+    5: {
+      styleMode: 'classic',
+      nebulaDepth: 1.32,
+      mistDensity: 1.26,
+      petalDensity: 1.32,
+      trailLength: 1.44,
+      blossomBloom: 1.34,
+      starlightDust: 1.28,
+    },
+  };
+  return { ...presets[tier] };
+}
+
+export const DEFAULT_SAKURA_SHADER_PARAMS: SakuraShaderParams = createDefaultSakuraShaderParams(3);
+
+export const SAKURA_NEBULA_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  swatch: string;
+  params: Partial<SakuraShaderParams>;
+}> = [
+  {
+    id: 'celestial_bloom',
+    label: 'Celestial Bloom',
+    swatch: '#f472b6',
+    params: {
+      styleMode: 'cosmic_nebula',
+      nebulaDepth: 1.32,
+      mistDensity: 1.26,
+      petalDensity: 1.32,
+      trailLength: 1.44,
+      blossomBloom: 1.34,
+      starlightDust: 1.28,
+    },
+  },
+  {
+    id: 'midnight_orchid',
+    label: 'Midnight Orchid',
+    swatch: '#c026d3',
+    params: {
+      styleMode: 'cosmic_nebula',
+      nebulaDepth: 1.48,
+      mistDensity: 1.14,
+      petalDensity: 0.95,
+      trailLength: 1.18,
+      blossomBloom: 1.12,
+      starlightDust: 1.42,
+    },
+  },
+  {
+    id: 'hanafubuki_mist',
+    label: 'Hanafubuki Mist',
+    swatch: '#fbcfe8',
+    params: {
+      styleMode: 'cosmic_nebula',
+      nebulaDepth: 1.08,
+      mistDensity: 1.36,
+      petalDensity: 1.52,
+      trailLength: 1.65,
+      blossomBloom: 1.22,
+      starlightDust: 1.10,
+    },
+  },
+  {
+    id: 'rose_quartz',
+    label: 'Rose Quartz Veil',
+    swatch: '#fb7185',
+    params: {
+      styleMode: 'cosmic_nebula',
+      nebulaDepth: 0.94,
+      mistDensity: 1.42,
+      petalDensity: 0.88,
+      trailLength: 1.12,
+      blossomBloom: 1.46,
+      starlightDust: 0.96,
+    },
+  },
+];
+
+export type AuroraStyleMode = 'borealis' | 'classic_refined' | 'classic';
+
+export interface AuroraShaderParams {
+  /** Selectable Aurora visual engine: 'borealis' (New Layered Borealis Curtains), 'classic_refined' (Refined Classic Feathered Veils), or 'classic' (Preserved Original Aurora). */
+  styleMode?: AuroraStyleMode;
+  /** Layered 3D curtain dimensionality & optical limb-brightening contrast (0.2..1.6). */
+  curtainDepth: number;
+  /** Fine vertical geomagnetic field-line striation crispness (0.1..1.6). */
+  rayFineStructure: number;
+  /** Weightless flowing silk light ribbons & organic wave motion (0.0..1.8). */
+  ribbonFlow: number;
+  /** Spectral transition from emerald/teal into arctic cyan & high-altitude violet (0.0..1.6). */
+  spectralShift: number;
+  /** Luminous mint lower ionization edge & T5 polar zenith corona shimmer (0.0..1.6). */
+  zenithBloom: number;
+  /** Arctic night-sky starfield & subtle atmospheric shimmer (0.0..1.6). */
+  polarStars: number;
+}
+
+export function createDefaultAuroraShaderParams(tier: AuraTierKey): AuroraShaderParams {
+  const presets: Record<AuraTierKey, AuroraShaderParams> = {
+    1: {
+      styleMode: 'classic',
+      curtainDepth: 0.50,
+      rayFineStructure: 0.44,
+      ribbonFlow: 0.52,
+      spectralShift: 0.30,
+      zenithBloom: 0.32,
+      polarStars: 0.46,
+    },
+    2: {
+      styleMode: 'classic',
+      curtainDepth: 0.72,
+      rayFineStructure: 0.68,
+      ribbonFlow: 0.76,
+      spectralShift: 0.54,
+      zenithBloom: 0.56,
+      polarStars: 0.66,
+    },
+    3: {
+      styleMode: 'classic',
+      curtainDepth: 0.94,
+      rayFineStructure: 0.92,
+      ribbonFlow: 1.00,
+      spectralShift: 0.80,
+      zenithBloom: 0.82,
+      polarStars: 0.86,
+    },
+    4: {
+      styleMode: 'classic',
+      curtainDepth: 1.14,
+      rayFineStructure: 1.14,
+      ribbonFlow: 1.24,
+      spectralShift: 1.06,
+      zenithBloom: 1.08,
+      polarStars: 1.08,
+    },
+    5: {
+      styleMode: 'classic',
+      curtainDepth: 1.34,
+      rayFineStructure: 1.36,
+      ribbonFlow: 1.46,
+      spectralShift: 1.32,
+      zenithBloom: 1.34,
+      polarStars: 1.28,
+    },
+  };
+  return { ...presets[tier] };
+}
+
+export const DEFAULT_AURORA_SHADER_PARAMS: AuroraShaderParams = createDefaultAuroraShaderParams(3);
+
+export const AURORA_BOREALIS_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  swatch: string;
+  params: Partial<AuroraShaderParams>;
+}> = [
+  {
+    id: 'boreal_crown',
+    label: 'Boreal Crown',
+    swatch: '#2dd4bf',
+    params: {
+      styleMode: 'borealis',
+      curtainDepth: 1.34,
+      rayFineStructure: 1.36,
+      ribbonFlow: 1.46,
+      spectralShift: 1.32,
+      zenithBloom: 1.34,
+      polarStars: 1.28,
+    },
+  },
+  {
+    id: 'arctic_emerald',
+    label: 'Arctic Emerald',
+    swatch: '#10b981',
+    params: {
+      styleMode: 'borealis',
+      curtainDepth: 1.44,
+      rayFineStructure: 1.52,
+      ribbonFlow: 1.16,
+      spectralShift: 0.72,
+      zenithBloom: 1.18,
+      polarStars: 1.14,
+    },
+  },
+  {
+    id: 'substorm_ribbon',
+    label: 'Substorm Ribbon',
+    swatch: '#38bdf8',
+    params: {
+      styleMode: 'borealis',
+      curtainDepth: 1.24,
+      rayFineStructure: 1.28,
+      ribbonFlow: 1.68,
+      spectralShift: 1.44,
+      zenithBloom: 1.42,
+      polarStars: 1.36,
+    },
+  },
+  {
+    id: 'glacial_twilight',
+    label: 'Glacial Twilight',
+    swatch: '#8b5cf6',
+    params: {
+      styleMode: 'borealis',
+      curtainDepth: 1.18,
+      rayFineStructure: 1.10,
+      ribbonFlow: 1.26,
+      spectralShift: 1.58,
+      zenithBloom: 1.24,
+      polarStars: 1.44,
+    },
+  },
+];
+
+export type TsukiyomiStyleMode = 'lunar_illumination' | 'classic';
+
+export interface TsukiyomiShaderParams {
+  /** Selectable Tsukiyomi visual engine: 'lunar_illumination' (New 3D Selenographic Moon & Halos) or 'classic' (Preserved Original). */
+  styleMode?: TsukiyomiStyleMode;
+  /** Illuminated lunar phase fraction: 0.04 (slender new crescent) -> 0.5 (quarter) -> 1.0 (full moon). */
+  lunarPhase: number;
+  /** Selenographic maria contrast & crater relief crispness along the terminator (0.1..1.6). */
+  surfaceDetail: number;
+  /** Atmospheric silver-violet aureole & 22-deg ice-crystal lunar halo strength (0.0..1.6). */
+  haloIntensity: number;
+  /** Drifting nocturnal cirrus mist & forward-scattered silver lining density (0.0..1.6). */
+  mistDensity: number;
+  /** Subtle cool-indigo Earthshine illuminating the shadowed hemisphere (0.0..1.5). */
+  earthshine: number;
+  /** Tranquil moonlit horizon water reflection shimmer (0.0..1.6). */
+  waterShimmer: number;
+}
+
+export function createDefaultTsukiyomiShaderParams(tier: AuraTierKey): TsukiyomiShaderParams {
+  const presets: Record<AuraTierKey, TsukiyomiShaderParams> = {
+    1: {
+      styleMode: 'classic',
+      lunarPhase: 0.16,
+      surfaceDetail: 0.52,
+      haloIntensity: 0.44,
+      mistDensity: 0.42,
+      earthshine: 0.62,
+      waterShimmer: 0.0,
+    },
+    2: {
+      styleMode: 'classic',
+      lunarPhase: 0.34,
+      surfaceDetail: 0.72,
+      haloIntensity: 0.66,
+      mistDensity: 0.64,
+      earthshine: 0.76,
+      waterShimmer: 0.34,
+    },
+    3: {
+      styleMode: 'classic',
+      lunarPhase: 0.56,
+      surfaceDetail: 0.94,
+      haloIntensity: 0.88,
+      mistDensity: 0.84,
+      earthshine: 0.86,
+      waterShimmer: 0.68,
+    },
+    4: {
+      styleMode: 'classic',
+      lunarPhase: 0.78,
+      surfaceDetail: 1.12,
+      haloIntensity: 1.12,
+      mistDensity: 1.02,
+      earthshine: 0.92,
+      waterShimmer: 0.96,
+    },
+    5: {
+      styleMode: 'classic',
+      lunarPhase: 0.96,
+      surfaceDetail: 1.24,
+      haloIntensity: 1.28,
+      mistDensity: 1.14,
+      earthshine: 1.0,
+      waterShimmer: 1.18,
+    },
+  };
+  return { ...presets[tier] };
+}
+
+export const DEFAULT_TSUKIYOMI_SHADER_PARAMS: TsukiyomiShaderParams =
+  createDefaultTsukiyomiShaderParams(3);
+
+export const TSUKIYOMI_LUNAR_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  swatch: string;
+  params: Partial<TsukiyomiShaderParams>;
+}> = [
+  {
+    id: 'sovereign_full',
+    label: 'Sovereign Full Moon',
+    swatch: '#e0e7ff',
+    params: {
+      styleMode: 'lunar_illumination',
+      lunarPhase: 0.96,
+      surfaceDetail: 1.24,
+      haloIntensity: 1.28,
+      mistDensity: 1.14,
+      earthshine: 1.0,
+      waterShimmer: 1.18,
+    },
+  },
+  {
+    id: 'silver_crescent',
+    label: 'Silver Crescent',
+    swatch: '#818cf8',
+    params: {
+      styleMode: 'lunar_illumination',
+      lunarPhase: 0.24,
+      surfaceDetail: 1.05,
+      haloIntensity: 0.86,
+      mistDensity: 0.92,
+      earthshine: 1.12,
+      waterShimmer: 0.64,
+    },
+  },
+  {
+    id: 'crater_terminator',
+    label: 'Quarter Terminator',
+    swatch: '#a5b4fc',
+    params: {
+      styleMode: 'lunar_illumination',
+      lunarPhase: 0.52,
+      surfaceDetail: 1.44,
+      haloIntensity: 0.96,
+      mistDensity: 0.78,
+      earthshine: 0.94,
+      waterShimmer: 0.82,
+    },
+  },
+  {
+    id: 'ice_tsukikasa',
+    label: 'Frost Halo · 月暈',
+    swatch: '#bae6fd',
+    params: {
+      styleMode: 'lunar_illumination',
+      lunarPhase: 0.86,
+      surfaceDetail: 1.06,
+      haloIntensity: 1.54,
+      mistDensity: 1.28,
+      earthshine: 0.88,
+      waterShimmer: 1.32,
+    },
+  },
+];
+
 export interface AetherShaderParams {
+  /** Selectable Aether visual engine: 'alchemy' (New Default: Thermal Seal + Oil-Slick Chrome Kanji) or 'liquid_glass' (Preserved LiquidGlass Prism). */
+  styleMode?: AetherStyleMode;
+  // --- New Aether Alchemy parameters ---
+  /** Morphing thermal seal scale multiplier (0.5..1.5, default tuned per tier). */
+  sealScale?: number;
+  /** Infrared thermal conduction ceiling / warmth window (0.2..1.35). */
+  thermalRange?: number;
+  /** Oil-slick liquid-chrome Kanji iridescence saturation (0.15..1.5). */
+  chromeSaturation?: number;
+  /** Exact-EDT Kanji 3D bevel sculpting depth (0.3..1.8). */
+  bevelDepth?: number;
+  /** Razor-thin traveling rim glint & edge bloom energy (0.0..1.8). */
+  rimGlint?: number;
+  /** Subtle tactile print film grain across the oil-slick glyph (0.0..1.0). */
+  filmGrain?: number;
+  // --- Preserved LiquidGlass Prism parameters (used when styleMode === 'liquid_glass') ---
   facetDepth: number; // 0.1..1.0 (multi-depth crystal plane count, strata & bevel cut depth)
   refraction: number; // 0.0..1.0 (Maxime Heckel uRefractPower — Snell IOR light bending)
   dispersion: number; // 0.0..1.5 (Maxime Heckel uChromaticAberration — 6-band spectral split)
@@ -59,50 +566,149 @@ export interface AetherShaderParams {
 export function createDefaultAetherShaderParams(tier: AuraTierKey): AetherShaderParams {
   const presets: Record<AuraTierKey, AetherShaderParams> = {
     1: {
-      facetDepth: 0.22,
-      refraction: 0.18,
-      dispersion: 0.26,
-      crystalClarity: 0.88,
-      edgeGleam: 0.62,
-      parallax: 0.50,
+      styleMode: 'classic',
+      sealScale: 0.88,
+      thermalRange: 0.42,
+      chromeSaturation: 0.46,
+      bevelDepth: 0.72,
+      rimGlint: 0.48,
+      filmGrain: 0.18,
+      facetDepth: 0.28,
+      refraction: 0.36,
+      dispersion: 0.42,
+      crystalClarity: 0.94,
+      edgeGleam: 0.72,
+      parallax: 0.65,
     },
     2: {
-      facetDepth: 0.42,
-      refraction: 0.28,
-      dispersion: 0.48,
-      crystalClarity: 0.88,
-      edgeGleam: 0.84,
-      parallax: 0.78,
+      styleMode: 'classic',
+      sealScale: 0.96,
+      thermalRange: 0.64,
+      chromeSaturation: 0.74,
+      bevelDepth: 0.90,
+      rimGlint: 0.76,
+      filmGrain: 0.20,
+      facetDepth: 0.48,
+      refraction: 0.50,
+      dispersion: 0.65,
+      crystalClarity: 0.94,
+      edgeGleam: 0.95,
+      parallax: 0.88,
     },
     3: {
-      facetDepth: 0.64,
-      refraction: 0.38,
-      dispersion: 0.74,
-      crystalClarity: 0.90,
-      edgeGleam: 1.08,
-      parallax: 1.05,
+      styleMode: 'classic',
+      sealScale: 1.02,
+      thermalRange: 0.88,
+      chromeSaturation: 0.98,
+      bevelDepth: 1.08,
+      rimGlint: 1.02,
+      filmGrain: 0.22,
+      facetDepth: 0.68,
+      refraction: 0.64,
+      dispersion: 0.90,
+      crystalClarity: 0.95,
+      edgeGleam: 1.18,
+      parallax: 1.10,
     },
     4: {
-      facetDepth: 0.84,
-      refraction: 0.48,
-      dispersion: 1.00,
-      crystalClarity: 0.92,
-      edgeGleam: 1.32,
-      parallax: 1.30,
+      styleMode: 'classic',
+      sealScale: 1.08,
+      thermalRange: 1.05,
+      chromeSaturation: 1.14,
+      bevelDepth: 1.24,
+      rimGlint: 1.26,
+      filmGrain: 0.24,
+      facetDepth: 0.86,
+      refraction: 0.78,
+      dispersion: 1.12,
+      crystalClarity: 0.95,
+      edgeGleam: 1.38,
+      parallax: 1.32,
     },
     5: {
+      styleMode: 'classic',
+      sealScale: 1.04,
+      thermalRange: 1.20,
+      chromeSaturation: 1.28,
+      bevelDepth: 1.40,
+      rimGlint: 1.48,
+      filmGrain: 0.24,
       facetDepth: 1.0,
-      refraction: 0.58,
-      dispersion: 1.24,
-      crystalClarity: 0.94,
-      edgeGleam: 1.55,
-      parallax: 1.52,
+      refraction: 0.88,
+      dispersion: 1.28,
+      crystalClarity: 0.96,
+      edgeGleam: 1.58,
+      parallax: 1.50,
     },
   };
   return { ...presets[tier] };
 }
 
 export const DEFAULT_AETHER_SHADER_PARAMS: AetherShaderParams = createDefaultAetherShaderParams(3);
+
+export const AETHER_ALCHEMY_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  swatch: string;
+  params: Partial<AetherShaderParams>;
+}> = [
+  {
+    id: 'sovereign_thermal',
+    label: 'Sovereign Thermal',
+    swatch: '#fb923c',
+    params: {
+      styleMode: 'alchemy',
+      sealScale: 1.04,
+      thermalRange: 1.20,
+      chromeSaturation: 1.28,
+      bevelDepth: 1.40,
+      rimGlint: 1.48,
+      filmGrain: 0.24,
+    },
+  },
+  {
+    id: 'bismuth_slick',
+    label: 'Bismuth Chrome',
+    swatch: '#38bdf8',
+    params: {
+      styleMode: 'alchemy',
+      sealScale: 1.02,
+      thermalRange: 0.78,
+      chromeSaturation: 1.42,
+      bevelDepth: 1.52,
+      rimGlint: 1.62,
+      filmGrain: 0.16,
+    },
+  },
+  {
+    id: 'cryo_quench',
+    label: 'Cryo Cobalt',
+    swatch: '#6366f1',
+    params: {
+      styleMode: 'alchemy',
+      sealScale: 0.96,
+      thermalRange: 0.34,
+      chromeSaturation: 0.72,
+      bevelDepth: 1.16,
+      rimGlint: 1.18,
+      filmGrain: 0.14,
+    },
+  },
+  {
+    id: 'solar_crucible',
+    label: 'Solar Crucible',
+    swatch: '#facc15',
+    params: {
+      styleMode: 'alchemy',
+      sealScale: 1.22,
+      thermalRange: 1.35,
+      chromeSaturation: 1.10,
+      bevelDepth: 1.28,
+      rimGlint: 1.36,
+      filmGrain: 0.28,
+    },
+  },
+];
 
 export const AETHER_SHADER_PRESETS: ReadonlyArray<{
   id: string;
@@ -115,51 +721,59 @@ export const AETHER_SHADER_PRESETS: ReadonlyArray<{
     label: 'Diamond Prism',
     swatch: '#e0f2fe',
     params: {
-      facetDepth: 0.95,
-      refraction: 0.56,
+      ...createDefaultAetherShaderParams(5),
+      styleMode: 'liquid_glass',
+      facetDepth: 1.0,
+      refraction: 0.88,
       dispersion: 1.28,
-      crystalClarity: 0.95,
-      edgeGleam: 1.55,
-      parallax: 1.45,
+      crystalClarity: 0.96,
+      edgeGleam: 1.58,
+      parallax: 1.50,
     },
   },
   {
     id: 'quartz',
-    label: 'Clear Quartz',
+    label: 'Liquid Lens',
     swatch: '#bae6fd',
     params: {
-      facetDepth: 0.65,
-      refraction: 0.34,
-      dispersion: 0.52,
-      crystalClarity: 0.96,
+      ...createDefaultAetherShaderParams(3),
+      styleMode: 'liquid_glass',
+      facetDepth: 0.58,
+      refraction: 0.95,
+      dispersion: 0.78,
+      crystalClarity: 0.92,
       edgeGleam: 1.12,
       parallax: 1.05,
     },
   },
   {
     id: 'spectral',
-    label: 'Spectral Dispersion',
+    label: 'Spectral Cut',
     swatch: '#a5b4fc',
     params: {
+      ...createDefaultAetherShaderParams(5),
+      styleMode: 'liquid_glass',
       facetDepth: 1.0,
-      refraction: 0.68,
+      refraction: 0.92,
       dispersion: 1.5,
-      crystalClarity: 0.88,
-      edgeGleam: 1.72,
+      crystalClarity: 0.94,
+      edgeGleam: 1.78,
       parallax: 1.65,
     },
   },
   {
     id: 'whisper',
-    label: 'Subtle Glint',
+    label: 'Frosted Bevel',
     swatch: '#7dd3fc',
     params: {
-      facetDepth: 0.25,
-      refraction: 0.2,
-      dispersion: 0.3,
-      crystalClarity: 0.92,
-      edgeGleam: 0.72,
-      parallax: 0.55,
+      ...createDefaultAetherShaderParams(2),
+      styleMode: 'liquid_glass',
+      facetDepth: 0.42,
+      refraction: 0.52,
+      dispersion: 0.48,
+      crystalClarity: 0.62,
+      edgeGleam: 0.92,
+      parallax: 0.75,
     },
   },
 ];
@@ -640,6 +1254,9 @@ export interface AuraTierCustomSettings {
   mercury?: MercuryShaderParams; // Dedicated Reflective Chrome Plate / Bevel controls
   mercuryFont?: MercuryFontParams; // Independent per-tier Metallic Kanji Font controls
   aether?: AetherShaderParams; // Dedicated Crystalline Depth refraction & dispersion controls
+  sakura?: SakuraShaderParams; // Dedicated Sakura Cosmic Nebula volumetric & petal-trail controls
+  aurora?: AuroraShaderParams; // Dedicated Aurora Borealis layered light curtains & spectral controls
+  tsukiyomi?: TsukiyomiShaderParams; // Dedicated Tsukiyomi Lunar Illumination phase, selenography & halo controls
 }
 
 export interface PerAuraGlobalConfig {
@@ -652,6 +1269,8 @@ export interface GlobalAuraConfig {
   applyGlobally: boolean; // Master switch: apply saved presets & mixer across all profiles
   tiltStrengthDeg: number; // Global 3D hover tilt strength across ALL Auras (0..25 deg)
   mercuryMaterialMode: MercuryMaterialMode; // Anodized material modifier vs legacy silver overlay
+  bgMixerMode: BackgroundMixerMode; // Living Spectrum Light Field vs preserved Classic 6x7 B-Spline Mesh
+  spectrumMixer: SpectrumMixerParams; // Calibrators for the Spectrum Aura Mixing engine
   updatedAt: number;
   globalTuning: PrototypeCardTuning;
   auras: Record<EssenceId, PerAuraGlobalConfig>;
@@ -725,6 +1344,42 @@ export function createDefaultAuraTierSettings(
       aether: createDefaultAetherShaderParams(tier),
     };
   }
+  if (id === 'sakura') {
+    return {
+      hex: normalizeHex(def.primaryHex, '#f472b6'),
+      colorTintStrength: 0.0, // preserves signature pink & magenta cosmic nebula palette by default
+      intensity: 1.0,
+      rimIntensity: 0.0,
+      spread: 1.0,
+      speed: 1.0,
+      centerClear: 0.62,
+      sakura: createDefaultSakuraShaderParams(tier),
+    };
+  }
+  if (id === 'aurora') {
+    return {
+      hex: normalizeHex(def.primaryHex, '#10b981'),
+      colorTintStrength: 0.0, // preserves signature northern emerald/teal/cyan boreal palette by default
+      intensity: 1.0,
+      rimIntensity: 0.0,
+      spread: 1.0,
+      speed: 1.0,
+      centerClear: 0.62,
+      aurora: createDefaultAuroraShaderParams(tier),
+    };
+  }
+  if (id === 'tsukiyomi') {
+    return {
+      hex: normalizeHex(def.primaryHex, '#818cf8'),
+      colorTintStrength: 0.0, // preserves signature cool indigo, pale violet & silver moonlight palette by default
+      intensity: 1.0,
+      rimIntensity: 0.0,
+      spread: 1.0,
+      speed: 1.0,
+      centerClear: 0.62,
+      tsukiyomi: createDefaultTsukiyomiShaderParams(tier),
+    };
+  }
   return {
     hex: normalizeHex(def.primaryHex, '#b3bfff'),
     colorTintStrength: 0.0, // preserves original curated palette until user tints it
@@ -759,6 +1414,8 @@ export function createDefaultGlobalAuraConfig(): GlobalAuraConfig {
     applyGlobally: true,
     tiltStrengthDeg: 10,
     mercuryMaterialMode: 'anodized',
+    bgMixerMode: 'classic_mesh',
+    spectrumMixer: { ...DEFAULT_SPECTRUM_MIXER_PARAMS },
     updatedAt: 0,
     globalTuning: { ...DEFAULT_PROTOTYPE_TUNING },
     auras,
@@ -836,13 +1493,88 @@ function sanitizeAether(
   tier: AuraTierKey
 ): AetherShaderParams {
   const d = createDefaultAetherShaderParams(tier);
+  const styleMode: AetherStyleMode =
+    raw?.styleMode === 'alchemy'
+      ? 'alchemy'
+      : raw?.styleMode === 'liquid_glass'
+        ? 'liquid_glass'
+        : 'classic';
   return {
+    styleMode,
+    sealScale: clamp(raw?.sealScale, 0.5, 1.5, d.sealScale ?? 1.0),
+    thermalRange: clamp(raw?.thermalRange, 0.2, 1.35, d.thermalRange ?? 0.9),
+    chromeSaturation: clamp(raw?.chromeSaturation, 0.15, 1.5, d.chromeSaturation ?? 1.0),
+    bevelDepth: clamp(raw?.bevelDepth, 0.3, 1.8, d.bevelDepth ?? 1.0),
+    rimGlint: clamp(raw?.rimGlint, 0.0, 1.8, d.rimGlint ?? 1.0),
+    filmGrain: clamp(raw?.filmGrain, 0.0, 1.0, d.filmGrain ?? 0.22),
     facetDepth: clamp(raw?.facetDepth, 0.1, 1.0, d.facetDepth),
     refraction: clamp(raw?.refraction, 0.0, 1.0, d.refraction),
     dispersion: clamp(raw?.dispersion, 0.0, 1.5, d.dispersion),
     crystalClarity: clamp(raw?.crystalClarity, 0.1, 1.0, d.crystalClarity),
     edgeGleam: clamp(raw?.edgeGleam, 0.0, 2.0, d.edgeGleam),
     parallax: clamp(raw?.parallax, 0.0, 2.0, d.parallax),
+  };
+}
+
+function sanitizeSakura(
+  raw: Partial<SakuraShaderParams> | undefined,
+  tier: AuraTierKey
+): SakuraShaderParams {
+  const d = createDefaultSakuraShaderParams(tier);
+  const styleMode: SakuraStyleMode =
+    raw?.styleMode === 'classic_refined'
+      ? 'classic_refined'
+      : raw?.styleMode === 'cosmic_nebula'
+        ? 'cosmic_nebula'
+        : 'classic';
+  return {
+    styleMode,
+    nebulaDepth: clamp(raw?.nebulaDepth, 0.2, 1.6, d.nebulaDepth),
+    mistDensity: clamp(raw?.mistDensity, 0.1, 1.5, d.mistDensity),
+    petalDensity: clamp(raw?.petalDensity, 0.0, 1.6, d.petalDensity),
+    trailLength: clamp(raw?.trailLength, 0.0, 1.8, d.trailLength),
+    blossomBloom: clamp(raw?.blossomBloom, 0.0, 1.6, d.blossomBloom),
+    starlightDust: clamp(raw?.starlightDust, 0.0, 1.6, d.starlightDust),
+  };
+}
+
+function sanitizeAurora(
+  raw: Partial<AuroraShaderParams> | undefined,
+  tier: AuraTierKey
+): AuroraShaderParams {
+  const d = createDefaultAuroraShaderParams(tier);
+  const styleMode: AuroraStyleMode =
+    raw?.styleMode === 'classic_refined'
+      ? 'classic_refined'
+      : raw?.styleMode === 'borealis'
+        ? 'borealis'
+        : 'classic';
+  return {
+    styleMode,
+    curtainDepth: clamp(raw?.curtainDepth, 0.2, 1.6, d.curtainDepth),
+    rayFineStructure: clamp(raw?.rayFineStructure, 0.1, 1.6, d.rayFineStructure),
+    ribbonFlow: clamp(raw?.ribbonFlow, 0.0, 1.8, d.ribbonFlow),
+    spectralShift: clamp(raw?.spectralShift, 0.0, 1.6, d.spectralShift),
+    zenithBloom: clamp(raw?.zenithBloom, 0.0, 1.6, d.zenithBloom),
+    polarStars: clamp(raw?.polarStars, 0.0, 1.6, d.polarStars),
+  };
+}
+
+function sanitizeTsukiyomi(
+  raw: Partial<TsukiyomiShaderParams> | undefined,
+  tier: AuraTierKey
+): TsukiyomiShaderParams {
+  const d = createDefaultTsukiyomiShaderParams(tier);
+  // Lunar Illumination deprecated; preserve Tsukiyomi in its classic original design.
+  const styleMode: TsukiyomiStyleMode = 'classic';
+  return {
+    styleMode,
+    lunarPhase: clamp(raw?.lunarPhase, 0.04, 1.0, d.lunarPhase),
+    surfaceDetail: clamp(raw?.surfaceDetail, 0.1, 1.6, d.surfaceDetail),
+    haloIntensity: clamp(raw?.haloIntensity, 0.0, 1.6, d.haloIntensity),
+    mistDensity: clamp(raw?.mistDensity, 0.0, 1.6, d.mistDensity),
+    earthshine: clamp(raw?.earthshine, 0.0, 1.5, d.earthshine),
+    waterShimmer: clamp(raw?.waterShimmer, 0.0, 1.6, d.waterShimmer),
   };
 }
 
@@ -878,7 +1610,33 @@ function sanitizeTier(
   if (id === 'kotodama') {
     base.aether = sanitizeAether(raw?.aether, tier);
   }
+  if (id === 'sakura') {
+    base.sakura = sanitizeSakura(raw?.sakura, tier);
+  }
+  if (id === 'aurora') {
+    base.aurora = sanitizeAurora(raw?.aurora, tier);
+  }
+  if (id === 'tsukiyomi') {
+    base.tsukiyomi = sanitizeTsukiyomi(raw?.tsukiyomi, tier);
+  }
   return base;
+}
+
+function sanitizeSpectrumMixer(
+  raw: Partial<SpectrumMixerParams> | undefined
+): SpectrumMixerParams {
+  const d = DEFAULT_SPECTRUM_MIXER_PARAMS;
+  return {
+    sourceSize: clamp(raw?.sourceSize, 0.4, 1.8, d.sourceSize),
+    motionSpeed: clamp(raw?.motionSpeed, 0.0, 2.5, d.motionSpeed),
+    blendSoftness: clamp(raw?.blendSoftness, 0.0, 1.0, d.blendSoftness),
+    colorSeparation: clamp(raw?.colorSeparation, 0.0, 1.0, d.colorSeparation),
+    vibrancy: clamp(raw?.vibrancy, 0.3, 1.8, d.vibrancy),
+    luminosity: clamp(raw?.luminosity, 0.4, 1.6, d.luminosity),
+    pointerInteraction: clamp(raw?.pointerInteraction, 0.0, 1.5, d.pointerInteraction),
+    colorVariation: clamp(raw?.colorVariation, 0.0, 1.0, d.colorVariation),
+    edgePrism: clamp(raw?.edgePrism, 0.0, 1.5, d.edgePrism),
+  };
 }
 
 function sanitizeTuning(raw: Partial<PrototypeCardTuning> | undefined): PrototypeCardTuning {
@@ -974,6 +1732,13 @@ export function auraTierSettingsEqual(
     const aa = a.aether ?? DEFAULT_AETHER_SHADER_PARAMS;
     const ab = b.aether ?? DEFAULT_AETHER_SHADER_PARAMS;
     const aetherEq =
+      (aa.styleMode ?? 'classic') === (ab.styleMode ?? 'classic') &&
+      Math.abs((aa.sealScale ?? 1.0) - (ab.sealScale ?? 1.0)) < 0.001 &&
+      Math.abs((aa.thermalRange ?? 0.9) - (ab.thermalRange ?? 0.9)) < 0.001 &&
+      Math.abs((aa.chromeSaturation ?? 1.0) - (ab.chromeSaturation ?? 1.0)) < 0.001 &&
+      Math.abs((aa.bevelDepth ?? 1.0) - (ab.bevelDepth ?? 1.0)) < 0.001 &&
+      Math.abs((aa.rimGlint ?? 1.0) - (ab.rimGlint ?? 1.0)) < 0.001 &&
+      Math.abs((aa.filmGrain ?? 0.22) - (ab.filmGrain ?? 0.22)) < 0.001 &&
       Math.abs(aa.facetDepth - ab.facetDepth) < 0.001 &&
       Math.abs(aa.refraction - ab.refraction) < 0.001 &&
       Math.abs(aa.dispersion - ab.dispersion) < 0.001 &&
@@ -982,7 +1747,60 @@ export function auraTierSettingsEqual(
       Math.abs(aa.parallax - ab.parallax) < 0.001;
     if (!aetherEq) return false;
   }
+  if (a.sakura || b.sakura) {
+    const ka = a.sakura ?? DEFAULT_SAKURA_SHADER_PARAMS;
+    const kb = b.sakura ?? DEFAULT_SAKURA_SHADER_PARAMS;
+    const sakuraEq =
+      (ka.styleMode ?? 'classic') === (kb.styleMode ?? 'classic') &&
+      Math.abs(ka.nebulaDepth - kb.nebulaDepth) < 0.001 &&
+      Math.abs(ka.mistDensity - kb.mistDensity) < 0.001 &&
+      Math.abs(ka.petalDensity - kb.petalDensity) < 0.001 &&
+      Math.abs(ka.trailLength - kb.trailLength) < 0.001 &&
+      Math.abs(ka.blossomBloom - kb.blossomBloom) < 0.001 &&
+      Math.abs(ka.starlightDust - kb.starlightDust) < 0.001;
+    if (!sakuraEq) return false;
+  }
+  if (a.aurora || b.aurora) {
+    const ua = a.aurora ?? DEFAULT_AURORA_SHADER_PARAMS;
+    const ub = b.aurora ?? DEFAULT_AURORA_SHADER_PARAMS;
+    const auroraEq =
+      (ua.styleMode ?? 'classic') === (ub.styleMode ?? 'classic') &&
+      Math.abs(ua.curtainDepth - ub.curtainDepth) < 0.001 &&
+      Math.abs(ua.rayFineStructure - ub.rayFineStructure) < 0.001 &&
+      Math.abs(ua.ribbonFlow - ub.ribbonFlow) < 0.001 &&
+      Math.abs(ua.spectralShift - ub.spectralShift) < 0.001 &&
+      Math.abs(ua.zenithBloom - ub.zenithBloom) < 0.001 &&
+      Math.abs(ua.polarStars - ub.polarStars) < 0.001;
+    if (!auroraEq) return false;
+  }
+  if (a.tsukiyomi || b.tsukiyomi) {
+    const ta = a.tsukiyomi ?? DEFAULT_TSUKIYOMI_SHADER_PARAMS;
+    const tb = b.tsukiyomi ?? DEFAULT_TSUKIYOMI_SHADER_PARAMS;
+    const tsukiEq =
+      (ta.styleMode ?? 'classic') === (tb.styleMode ?? 'classic') &&
+      Math.abs(ta.lunarPhase - tb.lunarPhase) < 0.001 &&
+      Math.abs(ta.surfaceDetail - tb.surfaceDetail) < 0.001 &&
+      Math.abs(ta.haloIntensity - tb.haloIntensity) < 0.001 &&
+      Math.abs(ta.mistDensity - tb.mistDensity) < 0.001 &&
+      Math.abs(ta.earthshine - tb.earthshine) < 0.001 &&
+      Math.abs(ta.waterShimmer - tb.waterShimmer) < 0.001;
+    if (!tsukiEq) return false;
+  }
   return true;
+}
+
+export function spectrumMixerEqual(a: SpectrumMixerParams, b: SpectrumMixerParams): boolean {
+  return (
+    Math.abs(a.sourceSize - b.sourceSize) < 0.001 &&
+    Math.abs(a.motionSpeed - b.motionSpeed) < 0.001 &&
+    Math.abs(a.blendSoftness - b.blendSoftness) < 0.001 &&
+    Math.abs(a.colorSeparation - b.colorSeparation) < 0.001 &&
+    Math.abs(a.vibrancy - b.vibrancy) < 0.001 &&
+    Math.abs(a.luminosity - b.luminosity) < 0.001 &&
+    Math.abs(a.pointerInteraction - b.pointerInteraction) < 0.001 &&
+    Math.abs(a.colorVariation - b.colorVariation) < 0.001 &&
+    Math.abs(a.edgePrism - b.edgePrism) < 0.001
+  );
 }
 
 export function tuningEqual(a: PrototypeCardTuning, b: PrototypeCardTuning): boolean {
@@ -1017,6 +1835,9 @@ export function cloneTierSettings(t: AuraTierCustomSettings): AuraTierCustomSett
     ...(t.mercury ? { mercury: { ...t.mercury } } : {}),
     ...(t.mercuryFont ? { mercuryFont: { ...t.mercuryFont } } : {}),
     ...(t.aether ? { aether: { ...t.aether } } : {}),
+    ...(t.sakura ? { sakura: { ...t.sakura } } : {}),
+    ...(t.aurora ? { aurora: { ...t.aurora } } : {}),
+    ...(t.tsukiyomi ? { tsukiyomi: { ...t.tsukiyomi } } : {}),
   };
 }
 
@@ -1040,6 +1861,8 @@ export function cloneGlobalAuraConfig(cfg: GlobalAuraConfig): GlobalAuraConfig {
     applyGlobally: cfg.applyGlobally,
     tiltStrengthDeg: clamp(cfg.tiltStrengthDeg, 0, 25, 10),
     mercuryMaterialMode: sanitizeMercuryMode(cfg.mercuryMaterialMode),
+    bgMixerMode: sanitizeBgMixerMode(cfg.bgMixerMode),
+    spectrumMixer: sanitizeSpectrumMixer(cfg.spectrumMixer),
     updatedAt: cfg.updatedAt,
     globalTuning: { ...cfg.globalTuning },
     auras,
@@ -1090,6 +1913,8 @@ export function loadGlobalAuraConfig(): GlobalAuraConfig {
       applyGlobally: typeof parsed.applyGlobally === 'boolean' ? parsed.applyGlobally : true,
       tiltStrengthDeg: clamp(parsed.tiltStrengthDeg, 0, 25, 10),
       mercuryMaterialMode: sanitizeMercuryMode(parsed.mercuryMaterialMode),
+      bgMixerMode: sanitizeBgMixerMode(parsed.bgMixerMode),
+      spectrumMixer: sanitizeSpectrumMixer(parsed.spectrumMixer),
       updatedAt:
         typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt)
           ? parsed.updatedAt
@@ -1122,6 +1947,8 @@ export function saveGlobalAuraConfig(next: GlobalAuraConfig): GlobalAuraConfig {
     applyGlobally: Boolean(next.applyGlobally),
     tiltStrengthDeg: clamp(next.tiltStrengthDeg, 0, 25, 10),
     mercuryMaterialMode: sanitizeMercuryMode(next.mercuryMaterialMode),
+    bgMixerMode: sanitizeBgMixerMode(next.bgMixerMode),
+    spectrumMixer: sanitizeSpectrumMixer(next.spectrumMixer),
     updatedAt: Date.now(),
     globalTuning: sanitizeTuning(next.globalTuning),
     auras: cleanAuras,
@@ -1307,7 +2134,25 @@ export function saveGlobalMixerTuning(tuning: PrototypeCardTuning): GlobalAuraCo
 }
 
 export function resetGlobalMixerTuning(): GlobalAuraConfig {
-  return saveGlobalMixerTuning({ ...DEFAULT_PROTOTYPE_TUNING });
+  const cur = loadGlobalAuraConfig();
+  return saveGlobalAuraConfig({
+    ...cur,
+    bgMixerMode: 'spectrum',
+    spectrumMixer: { ...DEFAULT_SPECTRUM_MIXER_PARAMS },
+    globalTuning: { ...DEFAULT_PROTOTYPE_TUNING },
+  });
+}
+
+export function saveBackgroundMixerSettings(
+  bgMixerMode: BackgroundMixerMode,
+  spectrumMixer: SpectrumMixerParams
+): GlobalAuraConfig {
+  const cur = loadGlobalAuraConfig();
+  return saveGlobalAuraConfig({
+    ...cur,
+    bgMixerMode: sanitizeBgMixerMode(bgMixerMode),
+    spectrumMixer: sanitizeSpectrumMixer(spectrumMixer),
+  });
 }
 
 export function saveGlobalTiltStrength(tiltStrengthDeg: number): GlobalAuraConfig {

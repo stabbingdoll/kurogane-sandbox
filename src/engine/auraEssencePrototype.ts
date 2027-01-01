@@ -272,15 +272,15 @@ const TSUKIYOMI_MESH = [
   '#0d1136', '#1e2770', '#3d4cbd', '#6366f1', '#a5f3fc', '#eef2ff',
 ];
 
-// 9B. Aether — Optical Crystalline Depth (rendered via WebGL2 refraction & dispersion; neutral obsidian mesh so stacked Auras remain pure!)
+// 9B. Aether (Kotodama 言霊) — Original Bioluminescent Jade-Teal, Pearl Opal & Pale Lavender Iridescent Mesh
 const AETHER_MESH = [
-  '#05060a', '#06070c', '#070910', '#06080e', '#05070b', '#040509',
-  '#06080d', '#070a12', '#090d17', '#080c15', '#060910', '#05060a',
-  '#070a12', '#090e1a', '#0b1222', '#0a101e', '#080c16', '#06080e',
-  '#060910', '#080d18', '#0a1222', '#09101e', '#070c16', '#05080f',
-  '#05070d', '#070b14', '#090f1c', '#080d19', '#060a13', '#05070c',
-  '#06080e', '#070b15', '#090f1d', '#080e1a', '#060a14', '#05070d',
-  '#05060a', '#06080f', '#080c16', '#070a13', '#05080f', '#04060a',
+  '#062226', '#082c32', '#0b3840', '#12293e', '#1a2342', '#0e2838',
+  '#0a3a40', '#0e5259', '#146b70', '#1f4f6b', '#323b6e', '#154659',
+  '#0d5c63', '#14858a', '#2dd4bf', '#5eead4', '#67e8f9', '#38bdf8',
+  '#134e5e', '#1f7a85', '#4fd1c5', '#a7f3d0', '#c4b5fd', '#7dd3fc',
+  '#1a3a5c', '#2b5876', '#4dd0e1', '#d8b4fe', '#f5d0fe', '#99f6e4',
+  '#144d5c', '#1e7880', '#2dd4bf', '#a5f3fc', '#f0abfc', '#ecfeff',
+  '#0d3d4a', '#16606b', '#20949c', '#5eead4', '#e9d5ff', '#f5f3ff',
 ];
 
 // 5C. Hibiki — Acoustic Obsidian-Teal -> Resonant Aqua-Cyan -> Champagne-Gold Overtones (42 distinct hex colors)
@@ -490,15 +490,15 @@ export const CONDENSED_ESSENCES: Record<EssenceId, EssenceDefinition> = {
     id: 'kotodama',
     rank: 4,
     name: 'Aether',
-    jpName: '蒼晶',
-    colorTag: 'Crystalline Depth',
+    jpName: '言霊',
+    colorTag: 'Iridescent Jade-Opal',
     earnConcept: 'Zero-English-crutch immersion: all meanings, all Hiragana readings & real Japanese words proved',
-    primaryHex: '#7dd3fc',
-    secondaryHex: '#e0e7ff',
-    glowHex: '#38bdf8',
-    signatureFxName: 'Crystalline Depth · Optical Refraction & Dispersion',
+    primaryHex: '#2dd4bf',
+    secondaryHex: '#f5d0fe',
+    glowHex: '#14b8a6',
+    signatureFxName: 'Iridescent Opal Sheen + Kotodama Spirit Motes',
     signatureFxDesc:
-      'Suspended precision-cut crystal planes at layered depths with 3D tilt parallax, Snell refraction, 6-band chromatic dispersion & Fresnel edge gleam.',
+      'Original bioluminescent jade-teal and mother-of-pearl iridescent sheen with floating spirit rings & luminous motes.',
     studioMesh: AETHER_MESH,
   },
 
@@ -752,11 +752,10 @@ export function buildPerTierStudioGrid(params: {
   const { tierLevels, vibrancy, blendSpread, phase, colorTintOverrides, disabledIds } = params;
   const baseVoid: RGB = [6, 6, 10];
 
-  // Solaris (VGPU Flare Rim), Mercury (WebGL2 Reflective Plate), and Aether/kotodama
-  // (WebGL2 Crystalline Depth refraction/dispersion) render via dedicated WebGL2 layers,
-  // so none of them tint or wash out the base Canvas2D B-spline mesh behind stacked Auras.
+  // Solaris (VGPU Flare Rim) and Mercury (WebGL2 Reflective Plate) render via dedicated WebGL2 layers,
+  // so neither tints or washes out the base Canvas2D B-spline mesh behind stacked Auras.
   const active = CONDENSED_ESSENCE_ORDER.filter(
-    (id) => id !== 'solaris' && id !== 'mercury' && id !== 'kotodama' && !disabledIds?.[id]
+    (id) => id !== 'solaris' && id !== 'mercury' && !disabledIds?.[id]
   )
     .map((id) => ({
       id,

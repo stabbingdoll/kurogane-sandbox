@@ -12,7 +12,14 @@
 // Chromium ever forces a context loss.
 // =============================================================================
 
-export type WebglSlotTag = 'solaris' | 'singularity' | 'mercury' | 'aether';
+export type WebglSlotTag =
+  | 'solaris'
+  | 'singularity'
+  | 'mercury'
+  | 'aether'
+  | 'sakura'
+  | 'aurora'
+  | 'tsukiyomi';
 export type WebglSlotPriority = 'hero' | 'normal' | 'compact';
 
 const PRIORITY_RANK: Record<WebglSlotPriority, number> = {

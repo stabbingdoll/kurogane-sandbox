@@ -1,0 +1,928 @@
+# Add Slick Type (Louis Studios) to this project
+
+Liquid chrome digits on near-black, with oil-slick reflections of amber, white and cobalt flowing across each glyph, bright rims, and a pointer that tilts the light.
+
+## What it is
+- One self-contained React file, `slick-type.tsx`, exporting `SlickType` (named and default).
+- React 18 or newer and nothing else: no packages to install, no CSS files. It draws with WebGL and reacts to the pointer.
+- It is a client component ("use client" is the first line). Keep that line.
+
+## Steps
+1. Save the code below as `components/ui/slick-type.tsx`, or wherever this project keeps its UI components.
+2. Import it and render it where I ask at the end of this message:
+
+   ```tsx
+   import { SlickType } from "@/components/ui/slick-type"
+
+   <SlickType value="2027" layout="grid" />
+   ```
+
+   No `@/` alias in this project? Use a relative import.
+3. It sizes itself from its props. Centre it in its container.
+4. Keep the licence comment at the top of the file. The component is licensed to me personally and must not be shared or published.
+5. Start the dev server or run the type check, and make sure it renders with no console errors.
+
+## Props
+All optional unless marked required. Use these to fit it to the design instead of editing the code.
+
+- `value`: `string`, default `"2027"`. The characters to draw. Digits 0 to 9 are built from geometric slabs, circles and wedges; any other character falls back to a heavy rounded `font`. Spaces leave an empty tile. Up to 10 characters.
+- `layout`: `"grid" | "row"`, default `"grid"`. `grid` sets the tiles in a near-square block (2 by 2 for four characters); `row` sets them in one line.
+- `colors`: `string[]`, default `DEFAULT_COLORS`. The oil-slick band palette, as one closed loop of colours the reflections cycle through (it wraps from the last colour back to the first). The default runs white, amber, rust, brown, near-black, violet, cobalt, sky.
+- `rim`: `string`, default `"#eef7ff"`. Colour of the thin bright rim and its glints along every glyph edge, and of the click sweep.
+- `background`: `string`, default `"#111111"`. Colour painted behind the glyphs. Use `transparent` to sit on your own background.
+- `grain`: `number`, default `1`. Film grain amount. 1 matches the reference print, 0 is clean.
+- `speed`: `number`, default `1`. Speed of the flowing reflections. 1 completes one seamless 10 second loop; 0 holds the still poster look.
+- `interactive`: `boolean`, default `true`. When true, the pointer tilts the reflected environment and a click sends a bright sweep across every glyph.
+- `font`: `string`, default `DEFAULT_FONT`. CSS font-family used for characters that are not digits. Pick a heavy rounded face.
+- `gap`: `number`, default `0.25`. Gap between tiles, as a fraction of one glyph's size.
+- `padding`: `number`, default `0.375`. Empty space around the block of glyphs, as a fraction of one glyph's size.
+- `label`: `string`. Accessible label for the artwork. Defaults to `value`.
+- `className`: `string`. Class name for the outer element.
+- `style`: `React.CSSProperties`. Inline style for the outer element. By default it is full width and sets its own height from the layout.
+
+To match my brand, start with `colors`, `speed`.
+
+## Code
+
+```tsx
+"use client"
+
+/**
+ * Slick Type · Louis Studios · https://louisstudios.dev/c/slick-type
+ * Licensed to c•••@gmail.com · License LS-7CDQ-X73J · 2026-12-30
+ * License: personal use only (free coins). Your own non-commercial projects; no client or paid work.
+ * No sharing, redistribution or resale, and no use in kits, templates, libraries or AI training data.
+ * Every copy is traceable to its license. Terms: https://louisstudios.dev/license
+ */
+
+import * as React from "react"
+
+export interface SlickTypeProps {
+  /** The characters to draw. Digits 0 to 9 are built from geometric slabs, circles and wedges; any other character falls back to a heavy rounded `font`. Spaces leave an empty tile. Up to 10 characters. */
+  value?: string
+  /** `grid` sets the tiles in a near-square block (2 by 2 for four characters); `row` sets them in one line. */
+  layout?: "grid" | 'row'
+  /** The oil-slick band palette, as one closed loop of colours the reflections cycle through (it wraps from the last colour back to the first). The default runs white, amber, rust, brown, near-black, violet, cobalt, sky. */
+  colors?: string[]
+  /** Colour of the thin bright rim and its glints along every glyph edge, and of the click sweep. */
+  rim?: string
+  /** Colour painted behind the glyphs. Use `transparent` to sit on your own background. */
+  background?: string
+  /** Film grain amount. 1 matches the reference print, 0 is clean. */
+  grain?: number
+  /** Speed of the flowing reflections. 1 completes one seamless 10 second loop; 0 holds the still poster look. */
+  speed?: number
+  /** When true, the pointer tilts the reflected environment and a click sends a bright sweep across every glyph. */
+  interactive?: boolean
+  /** CSS font-family used for characters that are not digits. Pick a heavy rounded face. */
+  font?: string
+  /** Gap between tiles, as a fraction of one glyph's size. */
+  gap?: number
+  /** Empty space around the block of glyphs, as a fraction of one glyph's size. */
+  padding?: number
+  /** Accessible label for the artwork. Defaults to `value`. */
+  label?: string
+  /** Class name for the outer element. */
+  className?: string
+  /** Inline style for the outer element. By default it is full width and sets its own height from the layout. */
+  style?: React.CSSProperties
+}
+
+const DEFAULT_COLORS = [
+  "#d4792e",
+  "#9f4825",
+  "#61381d",
+  "#421f11",
+  "#261617",
+  "#1a1532",
+  "#14285d",
+  "#214e83",
+  "#3b70d3",
+  "#5c9efc",
+  "#7ac7ff",
+  "#92fdff",
+  "#a9ffe4",
+  "#fcffad",
+  "#ffd67e",
+  "#ffa655",
+]
+const DEFAULT_FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Varela Round", "Arial Black", system-ui, sans-serif'
+
+const MAX = 10
+const UNIT = 400 // glyph design box
+const PAD = 64 // field margin around the box, in design units
+const SPAN = UNIT + PAD * 2
+const TEX = 448 // texels per glyph tile in the distance atlas
+const ATLAS_COLS = 4
+const LOOP = 10 // seconds per loop at speed 1
+
+/* Reflection fields, one per tile position, fitted to the reference poster.
+   Each is a degree-5 polynomial over the tile (x, y in -1..1), terms ordered x^i * y^(d-i) by degree d.
+   BEVELS hold the bevel term (constant, x and y normal weights) and its width. */
+/* exposure: degree-3 polynomial (10 terms), the bevel exposure term, then the band saturation */
+const EXPOSURE: number[][] = [
+  [0.20730, 1.0143, 0.25770, 0.05150, -0.3890, -0.0142, -1.4443, -0.16670, 0.22460, -0.35980, 0.016, 0.9207],
+  [-0.0045, -1.35990, -0.04140, 0.81670, -0.1779, 0.5130, 1.16710, -0.6216, 0.79770, 0.06150, -0.96430, 0.75660],
+  [0.4697, 0.6887, 0.13170, 0.3242, 0.08270, -0.196, -0.20270, 0.03650, 0.0141, 0.07460, -0.6750, 0.5703],
+  [0.8366, 0.1341, 0.1009, -0.95790, -0.73720, -0.0522, -0.52160, -0.93570, -0.07110, 0.1324, -0.7674, 0.48750],
+]
+const FIELDS: number[][] = [
+  [-0.07750, 1.64850, 0.3818, -0.4305, 0.235, 0.21460, -0.39370, -0.44880, -0.0085, 0.07890, 0.33370, 0.0515, 0.10590, -0.01680, -0.01190, -0.30020, 0.1237, 0.4109, 0.17010, -0.7753, -0.22160],
+  [1.0792, 0.74730, 0.03060, -0.5359, -0.86350, -0.32270, -0.1939, -0.3737, -0.0605, -0.2209, 0.13790, 0.64190, 0.2428, 0.41650, -0.03350, -0.05630, 0.4545, -0.0059, 0.46450, 0.01370, 0.23660],
+  [-0.25, -0.7899, -0.1853, -0.01980, -0.1030, -0.0140, 0.0357, 0.25520, 0.1844, 0.01080, -0.112, -0.0286, -0.0144, -0.0309, 0.01490, 0.23130, -0.0147, -0.10520, -0.0425, 0.07180, 0.014],
+  [0.3839, -0.50960, -0.2803, 0.2098, 0.24140, -0.15530, 0.23220, 0.09280, -0.1206, 0.0398, 0.4570, 0.1072, -0.3815, -0.0868, 0.20820, 0.38150, 0.2786, -0.4374, -0.3471, 0.29760, 0.19150],
+]
+const BEVELS: number[][] = [
+  [1.3386, 0.0295, -0.4259, 0.0369],
+  [0.8752, -0.0639, -0.1457, 0.0349],
+  [0.8274, 0.0179, 0.0458, 0.032],
+  [0.8719, -0.0141, 0.1447, 0.0373],
+]
+
+/* ------------------------------------------------------------------ */
+/* glyph shapes                                                        */
+/* ------------------------------------------------------------------ */
+
+type Pt = [number, number, number] // x, y, corner radius
+type Shape = { polys: Pt[][]; circles: [number, number, number][] }
+
+const S = 16 // small corner radius
+const TWO: Shape = {
+  polys: [
+    [[0, 0, 14], [400, 0, 100], [400, 200, 100], [0, 200, 14]], // ls:keep (glyph geometry, not colour)
+    [[0, 200, 100], [400, 200, S], [400, 400, S], [0, 400, 20]], // ls:keep (glyph geometry, not colour)
+  ],
+  circles: [],
+}
+const rot = (s: Shape): Shape => ({
+  polys: s.polys.map((p) => p.map(([x, y, r]) => [400 - x, 400 - y, r] as Pt)),
+  circles: s.circles.map(([x, y, r]) => [400 - x, 400 - y, r]),
+})
+const NINE: Shape = {
+  polys: [[[370, 170, 0], [370, 400, S], [110, 400, 12]]], // ls:keep (glyph geometry, not colour)
+  circles: [[200, 170, 170]],
+}
+const DIGITS: Record<string, Shape> = {
+  '0': { polys: [], circles: [[200, 200, 200]] },
+  "1": {
+    polys: [
+      [[160, 0, 14], [360, 0, S], [360, 400, S], [160, 400, S]],
+      [[160, 0, 0], [160, 200, 0], [0, 200, 12]], // ls:keep (glyph geometry, not colour)
+    ],
+    circles: [],
+  },
+  "2": TWO,
+  "3": {
+    polys: [
+      [[0, 0, 14], [400, 0, 100], [400, 200, 100], [0, 200, 60]], // ls:keep (glyph geometry, not colour)
+      [[0, 200, 60], [400, 200, 100], [400, 400, 100], [0, 400, 14]], // ls:keep (glyph geometry, not colour)
+    ],
+    circles: [],
+  },
+  '4': {
+    polys: [
+      [[240, 0, 0], [240, 270, 0], [0, 270, 12]], // ls:keep (glyph geometry, not colour)
+      [[240, 0, 14], [400, 0, S], [400, 400, S], [240, 400, S]],
+    ],
+    circles: [],
+  },
+  "5": {
+    polys: [
+      [[0, 0, 14], [400, 0, S], [400, 200, 100], [0, 200, 14]], // ls:keep (glyph geometry, not colour)
+      [[0, 200, 14], [400, 200, 100], [400, 400, 100], [0, 400, 100]], // ls:keep (glyph geometry, not colour)
+    ],
+    circles: [],
+  },
+  "6": rot(NINE),
+  "7": { polys: [[[0, 0, 14], [398, 0, 12], [0, 398, 12]]], circles: [] }, // ls:keep (glyph geometry, not colour)
+  '8': {
+    polys: [
+      [[40, 0, 100], [360, 0, 100], [360, 200, 100], [40, 200, 100]], // ls:keep (glyph geometry, not colour)
+      [[0, 200, 100], [400, 200, 100], [400, 400, 100], [0, 400, 100]], // ls:keep (glyph geometry, not colour)
+    ],
+    circles: [],
+  },
+  "9": NINE,
+}
+
+function roundedPoly(ctx: CanvasRenderingContext2D, pts: Pt[]) {
+  const n = pts.length
+  const a = pts[n - 1]
+  const b = pts[0]
+  ctx.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+  for (let i = 0; i < n; i++) {
+    const p = pts[i]
+    const q = pts[(i + 1) % n]
+    if (p[2] > 0) ctx.arcTo(p[0], p[1], q[0], q[1], p[2])
+    else ctx.lineTo(p[0], p[1])
+  }
+  ctx.closePath()
+}
+
+/** Paints one glyph in white, in design units (0..400 box). */
+function paintGlyph(ctx: CanvasRenderingContext2D, ch: string, font: string) {
+  ctx.fillStyle = "#ffffff" // ls:keep
+  const shape = DIGITS[ch]
+  if (shape) {
+    ctx.beginPath()
+    for (const p of shape.polys) roundedPoly(ctx, p)
+    for (const [x, y, r] of shape.circles) {
+      ctx.moveTo(x + r, y)
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+    }
+    ctx.fill("nonzero")
+    return
+  }
+  if (!ch.trim()) return
+  ctx.font = `900 300px ${font}`
+  ctx.textAlign = "center"
+  ctx.textBaseline = "alphabetic"
+  const m = ctx.measureText(ch)
+  const asc = m.actualBoundingBoxAscent || 220
+  const desc = m.actualBoundingBoxDescent || 0
+  const wid = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width)
+  const k = Math.min(UNIT / Math.max(1, asc + desc), UNIT / Math.max(1, wid))
+  const left = m.actualBoundingBoxLeft || wid / 2
+  ctx.save()
+  ctx.translate(200, 200)
+  ctx.scale(k, k)
+  ctx.fillText(ch, -(wid / 2 - left) + 0, (asc - desc) / 2)
+  ctx.restore()
+}
+
+/* ------------------------------------------------------------------ */
+/* distance field                                                      */
+/* ------------------------------------------------------------------ */
+
+const INF = 1e20
+function edt1d(g: Float64Array, off: number, stride: number, len: number, f: Float64Array, v: Uint32Array, z: Float64Array) {
+  v[0] = 0
+  z[0] = -INF
+  z[1] = INF
+  f[0] = g[off]
+  for (let q = 1, k = 0, s = 0; q < len; q++) {
+    f[q] = g[off + q * stride]
+    const q2 = q * q
+    do {
+      const r = v[k]
+      s = (f[q] - f[r] + q2 - r * r) / (q - r) / 2
+    } while (s <= z[k] && --k > -1)
+    k++
+    v[k] = q
+    z[k] = s
+    z[k + 1] = INF
+  }
+  for (let q = 0, k = 0; q < len; q++) {
+    while (z[k + 1] < q) k++
+    const r = v[k]
+    const d = q - r
+    g[off + q * stride] = f[r] + d * d
+  }
+}
+
+/** Signed distance (positive outside) from an anti-aliased coverage mask, in texels. */
+function signedField(cov: Float32Array, w: number, h: number): Float32Array {
+  const n = w * h
+  const outer = new Float64Array(n)
+  const inner = new Float64Array(n)
+  for (let i = 0; i < n; i++) {
+    const a = cov[i]
+    if (a >= 0.9990) {
+      outer[i] = 0
+      inner[i] = INF
+    } else if (a <= 0.0010) {
+      outer[i] = INF
+      inner[i] = 0
+    } else {
+      const d = 0.5 - a
+      outer[i] = d > 0 ? d * d : 0
+      inner[i] = d < 0 ? d * d : 0
+    }
+  }
+  const m = Math.max(w, h) + 1
+  const f = new Float64Array(m)
+  const v = new Uint32Array(m)
+  const z = new Float64Array(m + 1)
+  for (const g of [outer, inner]) {
+    for (let x = 0; x < w; x++) edt1d(g, x, w, h, f, v, z)
+    for (let y = 0; y < h; y++) edt1d(g, y * w, 1, w, f, v, z)
+  }
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i++) out[i] = Math.sqrt(outer[i]) - Math.sqrt(inner[i])
+  return out
+}
+
+type Atlas = { data: Float32Array; w: number; h: number; masks: HTMLCanvasElement[] }
+
+function buildAtlas(chars: string[], font: string): Atlas {
+  const n = Math.max(1, chars.length)
+  const cols = Math.min(ATLAS_COLS, n)
+  const rows = Math.ceil(n / cols)
+  const w = cols * TEX
+  const h = rows * TEX
+  const data = new Float32Array(w * h).fill(PAD)
+  const masks: HTMLCanvasElement[] = []
+  const k = TEX / SPAN
+  for (let i = 0; i < chars.length; i++) {
+    const c = document.createElement('canvas')
+    c.width = TEX
+    c.height = TEX
+    const ctx = c.getContext("2d", { willReadFrequently: true })!
+    ctx.setTransform(k, 0, 0, k, PAD * k, PAD * k)
+    paintGlyph(ctx, chars[i], font)
+    masks.push(c)
+    const px = ctx.getImageData(0, 0, TEX, TEX).data
+    const cov = new Float32Array(TEX * TEX)
+    for (let j = 0; j < cov.length; j++) cov[j] = px[j * 4 + 3] / 255
+    const sd = signedField(cov, TEX, TEX)
+    const ox = (i % cols) * TEX
+    const oy = Math.floor(i / cols) * TEX
+    for (let y = 0; y < TEX; y++) {
+      const row = (oy + y) * w + ox
+      for (let x = 0; x < TEX; x++) data[row + x] = Math.max(-PAD, Math.min(PAD, sd[y * TEX + x] / k))
+    }
+  }
+  return { data, w, h, masks }
+}
+
+/* ------------------------------------------------------------------ */
+/* colour + layout helpers                                             */
+/* ------------------------------------------------------------------ */
+
+function parseColor(c: string): [number, number, number, number] {
+  if (typeof document === 'undefined') return [0, 0, 0, 1]
+  const cv = document.createElement("canvas")
+  cv.width = cv.height = 1
+  const x = cv.getContext("2d")!
+  x.fillStyle = "#000000" // ls:keep
+  x.fillStyle = c
+  x.clearRect(0, 0, 1, 1)
+  x.fillRect(0, 0, 1, 1)
+  const d = x.getImageData(0, 0, 1, 1).data
+  return [d[0] / 255, d[1] / 255, d[2] / 255, d[3] / 255]
+}
+
+function rampPixels(colors: string[]): Uint8Array {
+  const list = (colors.length ? colors : DEFAULT_COLORS).map(parseColor)
+  const n = list.length
+  const out = new Uint8Array(256 * 4)
+  for (let i = 0; i < 256; i++) {
+    const t = (i / 256) * n
+    const a = Math.floor(t) % n
+    const b = (a + 1) % n
+    const f = t - Math.floor(t)
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round((list[a][c] * (1 - f) + list[b][c] * f) * 255)
+    out[i * 4 + 3] = 255
+  }
+  return out
+}
+
+type Layout = { cols: number; rows: number; bw: number; bh: number }
+function layoutOf(n: number, layout: 'grid' | "row", gap: number): Layout {
+  const cols = layout === "row" ? Math.max(1, n) : Math.max(1, Math.ceil(Math.sqrt(n)))
+  const rows = Math.max(1, Math.ceil(n / cols))
+  return { cols, rows, bw: cols + (cols - 1) * gap, bh: rows + (rows - 1) * gap }
+}
+
+/* ------------------------------------------------------------------ */
+/* WebGL                                                               */
+/* ------------------------------------------------------------------ */
+
+const VERT = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`
+
+const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform int uN;
+uniform vec4 uTile[${MAX}];
+uniform vec4 uF[${MAX * 6}];
+uniform vec4 uB[${MAX}];
+uniform vec4 uL[${MAX * 3}];
+uniform sampler2D uSdf;
+uniform vec2 uAtlas;
+uniform sampler2D uRamp;
+uniform vec4 uBg;
+uniform vec3 uRimCol;
+uniform float uGrain;
+uniform float uPh;
+uniform float uFlow;
+uniform vec2 uTilt;
+uniform vec2 uSweep;
+uniform vec4 uBlock;
+out vec4 outColor;
+
+float sdf(int ai, vec2 q) {
+  float col = mod(float(ai), ${ATLAS_COLS}.0);
+  float row = floor(float(ai) / ${ATLAS_COLS}.0);
+  vec2 t = clamp((q + ${PAD}.0) * (${TEX}.0 / ${SPAN}.0), vec2(1.0), vec2(${TEX}.0 - 1.0));
+  return texture(uSdf, (vec2(col, row) * ${TEX}.0 + t) / uAtlas).r;
+}
+
+float coef(int k, int i) { return uF[k * 6 + i / 4][i % 4]; }
+
+float expo(int k, vec2 p) {
+  float px[4]; float py[4];
+  px[0] = 1.0; py[0] = 1.0;
+  for (int i = 1; i < 4; i++) { px[i] = px[i - 1] * p.x; py[i] = py[i - 1] * p.y; }
+  float s = 0.0; int idx = 0;
+  for (int d = 0; d <= 3; d++) for (int i = 0; i <= 3; i++) {
+    if (i > d) break;
+    s += uL[k * 3 + idx / 4][idx % 4] * px[i] * py[d - i];
+    idx++;
+  }
+  return s;
+}
+
+float field(int k, vec2 p) {
+  float px[6]; float py[6];
+  px[0] = 1.0; py[0] = 1.0;
+  for (int i = 1; i < 6; i++) { px[i] = px[i - 1] * p.x; py[i] = py[i - 1] * p.y; }
+  float s = 0.0; int idx = 0;
+  for (int d = 0; d <= 5; d++) for (int i = 0; i <= 5; i++) {
+    if (i > d) break;
+    s += coef(k, idx) * px[i] * py[d - i];
+    idx++;
+  }
+  return s;
+}
+
+// reflection lookup for tile k at p (-1..1), inside depth e (design units), outward normal n
+vec3 slick(int k, vec2 p, float e, vec2 n, out float g) {
+  vec4 B = uB[k];
+  g = exp(-(e / 200.0) / B.w);
+  float psi = float(k) * 1.37;
+  float s1 = sin(uPh + psi) - sin(psi);
+  float c1 = cos(uPh + psi) - cos(psi);
+  float u = field(k, p) + g * (B.x + B.y * n.x + B.z * n.y);
+  u += -uFlow + 0.07 * s1 + 0.15 * (p.x * s1 + p.y * c1);
+  u += 0.22 * dot(p, uTilt) + 0.35 * g * dot(n, uTilt);
+  float ex = expo(k, p) + g * uL[k * 3 + 2].z;
+  vec3 c = texture(uRamp, vec2(u, 0.5)).rgb;
+  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, uL[k * 3 + 2].w);
+  return c * exp(ex);
+}
+
+float hash(vec2 p) {
+  p = fract(p * vec2(443.897, 441.423));
+  p += dot(p, p.yx + 19.19);
+  return fract((p.x + p.y) * p.x);
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  vec3 bg = uBg.rgb;
+  vec3 col = bg;
+  float alpha = uBg.a;
+  // nearest tile
+  int k = -1; float best = 1e9;
+  for (int i = 0; i < ${MAX}; i++) {
+    if (i >= uN) break;
+    vec4 T = uTile[i];
+    if (T.w < 0.0) continue;
+    vec2 c = T.xy + 0.5 * T.z;
+    vec2 q = abs(px - c) - 0.5 * T.z;
+    float dd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+    if (dd < best) { best = dd; k = i; }
+  }
+  if (k >= 0) {
+    vec4 T = uTile[k];
+    float upp = ${UNIT}.0 / T.z; // design units per device pixel
+    vec2 q = (px - T.xy) * upp;
+    int ai = int(T.w);
+    float d = sdf(ai, q);
+    if (d < ${PAD}.0 - 4.0) {
+      float h = 1.5 * ${SPAN}.0 / ${TEX}.0;
+      vec2 gr = vec2(sdf(ai, q + vec2(h, 0.0)) - sdf(ai, q - vec2(h, 0.0)), sdf(ai, q + vec2(0.0, h)) - sdf(ai, q - vec2(0.0, h)));
+      vec2 n = gr / max(length(gr), 1e-4);
+      vec2 p = (q - 200.0) / 200.0;
+      // traveling light for the rim glints
+      float la = 1.05 + uPh + float(k) * 0.6 + uTilt.x * 0.8;
+      vec2 L = vec2(cos(la), sin(la));
+      float diag = dot(px - uBlock.xy, vec2(1.0)) / (uBlock.z + uBlock.w);
+      float sx = (diag - uSweep.x) / 0.085;
+      float sw = exp(-sx * sx) * uSweep.y;
+      if (d < 0.5 * upp + 0.5) {
+        float e = max(-d, 0.0);
+        float g;
+        vec3 c = slick(k, p, e, n, g);
+        // thin bright rim with travelling glints
+        float rx = (e - 0.9) / 1.2;
+        float rl = exp(-rx * rx);
+        float gl = 0.5 + 0.5 * dot(n, L);
+        float ri = 0.12 + 0.88 * gl * gl * gl;
+        c = mix(c, uRimCol, clamp(rl * (ri + sw), 0.0, 1.0));
+        c = mix(c, uRimCol, sw * (0.55 + 0.45 * g));
+        float a = clamp(0.5 - d / upp, 0.0, 1.0);
+        col = mix(col, c, a);
+        alpha = mix(alpha, 1.0, a);
+      }
+      if (d > -upp) {
+        // soft bloom from the nearest edge
+        float od = max(d, 0.0);
+        // the glow colour comes from the field just outside the edge (smooth, no folds)
+        float g;
+        vec3 ce = clamp(slick(k, p, 0.0, vec2(0.0), g), 0.0, 1.0);
+        float gl = 0.5 + 0.5 * dot(n, L);
+        ce = mix(ce, uRimCol, 0.2 * gl);
+        float lum = dot(ce, vec3(0.3, 0.5, 0.2));
+        // fade the glow inside pinched gaps, where the field folds and its normal is unreliable
+        float clean = smoothstep(0.55, 0.9, length(gr) / (2.0 * h));
+        float glow = (exp(-od / 5.0) * 0.08 + exp(-od / 24.0) * 0.025) * clean;
+        glow *= (0.4 + 0.6 * lum) * (1.0 + 2.0 * sw);
+        float a = clamp(0.5 - d / upp, 0.0, 1.0);
+        col += ce * glow * (1.0 - a);
+        alpha = max(alpha, clamp(glow * lum * (1.0 - a), 0.0, 1.0));
+      }
+    }
+  }
+  float gn = (hash(px) - 0.5) * 0.026 * uGrain;
+  col += gn;
+  outColor = vec4(clamp(col, 0.0, 1.0) * alpha, alpha);
+}`
+
+type GL = {
+  gl: WebGL2RenderingContext
+  prog: WebGLProgram
+  sdf: WebGLTexture
+  ramp: WebGLTexture
+  u: Record<string, WebGLUniformLocation | null>
+}
+
+function initGL(canvas: HTMLCanvasElement): GL | null {
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true })
+  if (!gl) return null
+  const sh = (type: number, src: string) => {
+    const s = gl.createShader(type)!
+    gl.shaderSource(s, src)
+    gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.warn(gl.getShaderInfoLog(s))
+      return null
+    }
+    return s
+  }
+  const vs = sh(gl.VERTEX_SHADER, VERT)
+  const fs = sh(gl.FRAGMENT_SHADER, FRAG)
+  if (!vs || !fs) return null
+  const prog = gl.createProgram()!
+  gl.attachShader(prog, vs)
+  gl.attachShader(prog, fs)
+  gl.bindAttribLocation(prog, 0, 'aPos')
+  gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null
+  const buf = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  const mk = (wrap: number) => {
+    const t = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, t)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    return t
+  }
+  const sdf = mk(gl.CLAMP_TO_EDGE)
+  const ramp = mk(gl.REPEAT)
+  const u: GL['u'] = {}
+  for (const name of ['uRes', "uN", "uTile", 'uF', "uB", "uL", "uSdf", 'uAtlas', 'uRamp', "uBg", "uRimCol", "uGrain", 'uPh', 'uFlow', 'uTilt', "uSweep", "uBlock"])
+    u[name] = gl.getUniformLocation(prog, name)
+  return { gl, prog, sdf, ramp, u }
+}
+
+/* ------------------------------------------------------------------ */
+/* component                                                           */
+/* ------------------------------------------------------------------ */
+
+export function SlickType({
+  value = "2027",
+  layout = 'grid',
+  colors = DEFAULT_COLORS,
+  rim = "#eef7ff",
+  background = "#111111",
+  grain = 1,
+  speed = 1,
+  interactive = true,
+  font = DEFAULT_FONT,
+  gap = 0.25,
+  padding = 0.375,
+  label,
+  className,
+  style,
+}: SlickTypeProps) {
+  const wrapRef = React.useRef<HTMLDivElement>(null)
+  const canvasRef = React.useRef<HTMLCanvasElement>(null)
+  const chars = React.useMemo(() => Array.from(value).slice(0, MAX), [value])
+  const lay = layoutOf(chars.length, layout, gap)
+  const colorKey = colors.join(',')
+
+  const live = React.useRef({ speed, grain, interactive, rim, background, colorKey })
+  live.current = { speed, grain, interactive, rim, background, colorKey }
+
+  React.useEffect(() => {
+    const canvas = canvasRef.current
+    const wrap = wrapRef.current
+    if (!canvas || !wrap) return
+    const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches
+    const atlas = buildAtlas(chars, font)
+    const g = initGL(canvas)
+    let ctx2d: CanvasRenderingContext2D | null = null
+    if (g) {
+      const { gl } = g
+      gl.bindTexture(gl.TEXTURE_2D, g.sdf)
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, atlas.w, atlas.h, 0, gl.RED, gl.FLOAT, atlas.data)
+    } else {
+      ctx2d = canvas.getContext("2d")
+    }
+    let rampKey = ""
+    let W = 0
+    let H = 0
+    let dpr = 1
+    let visible = true
+    let raf = 0
+    let tilt = [0, 0]
+    let target = [0, 0]
+    let sweepStart = -1e9
+    let last = performance.now()
+    let clock = 0
+    let fallbackRamp: string[] = []
+
+    const tiles = () => {
+      const tile = Math.min(W / (lay.bw + 2 * padding), H / (lay.bh + 2 * padding))
+      const ox = (W - lay.bw * tile) / 2
+      const oy = (H - lay.bh * tile) / 2
+      const out: { x: number; y: number; s: number }[] = []
+      for (let i = 0; i < chars.length; i++) {
+        const c = i % lay.cols
+        const r = Math.floor(i / lay.cols)
+        // a short last row is centred
+        const inRow = r === lay.rows - 1 ? chars.length - r * lay.cols : lay.cols
+        const shift = ((lay.cols - inRow) * (1 + gap) * tile) / 2
+        out.push({ x: ox + shift + c * (1 + gap) * tile, y: oy + r * (1 + gap) * tile, s: tile })
+      }
+      return { out, block: [ox, oy, lay.bw * tile, lay.bh * tile] }
+    }
+
+    const resize = () => {
+      const r = wrap.getBoundingClientRect()
+      dpr = Math.min(2, window.devicePixelRatio || 1)
+      W = Math.max(1, Math.round(r.width * dpr))
+      H = Math.max(1, Math.round(r.height * dpr))
+      canvas.width = W
+      canvas.height = H
+    }
+
+    const draw = (t: number) => {
+      const L = live.current
+      const ph = ((t / LOOP) % 1) * Math.PI * 2
+      const flow = (t / LOOP) % 1
+      const sweepT = (performance.now() - sweepStart) / 1300
+      const sweep = sweepT >= 0 && sweepT < 1 ? [-0.2 + sweepT * 1.40, Math.sin(Math.PI * sweepT) * 0.950] : [-5, 0]
+      const { out, block } = tiles()
+      if (g) {
+        const { gl, u } = g
+        if (rampKey !== L.colorKey) {
+          rampKey = L.colorKey
+          gl.bindTexture(gl.TEXTURE_2D, g.ramp)
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rampPixels(colors))
+        }
+        gl.viewport(0, 0, W, H)
+        gl.useProgram(g.prog)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, g.sdf)
+        gl.uniform1i(u.uSdf, 0)
+        gl.activeTexture(gl.TEXTURE1)
+        gl.bindTexture(gl.TEXTURE_2D, g.ramp)
+        gl.uniform1i(u.uRamp, 1)
+        gl.uniform2f(u.uRes, W, H)
+        gl.uniform1i(u.uN, out.length)
+        const tl = new Float32Array(MAX * 4)
+        const F = new Float32Array(MAX * 24)
+        const Bv = new Float32Array(MAX * 4)
+        const Lx = new Float32Array(MAX * 12)
+        out.forEach((o, i) => {
+          tl.set([o.x, o.y, o.s, chars[i].trim() ? i : -1], i * 4)
+          const f = FIELDS[i % FIELDS.length]
+          for (let j = 0; j < f.length && j < 24; j++) F[i * 24 + j] = f[j]
+          Bv.set(BEVELS[i % BEVELS.length], i * 4)
+          Lx.set(EXPOSURE[i % EXPOSURE.length], i * 12)
+        })
+        gl.uniform4fv(u.uTile, tl)
+        gl.uniform4fv(u.uF, F)
+        gl.uniform4fv(u.uB, Bv)
+        gl.uniform4fv(u.uL, Lx)
+        gl.uniform2f(u.uAtlas, atlas.w, atlas.h)
+        const bg = parseColor(L.background)
+        gl.uniform4f(u.uBg, bg[0], bg[1], bg[2], bg[3])
+        const rc = parseColor(L.rim)
+        gl.uniform3f(u.uRimCol, rc[0], rc[1], rc[2])
+        gl.uniform1f(u.uGrain, L.grain)
+        gl.uniform1f(u.uPh, ph)
+        gl.uniform1f(u.uFlow, flow)
+        gl.uniform2f(u.uTilt, tilt[0], tilt[1])
+        gl.uniform2f(u.uSweep, sweep[0], sweep[1])
+        gl.uniform4f(u.uBlock, block[0], block[1], block[2], block[3])
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+      } else if (ctx2d) {
+        drawFallback(ctx2d, out, flow, sweep, L)
+      }
+    }
+
+    // Canvas fallback: a diagonal band gradient clipped to each glyph, with a thin rim.
+    const scratch = document.createElement("canvas")
+    const drawFallback = (
+      c: CanvasRenderingContext2D,
+      out: { x: number; y: number; s: number }[],
+      flow: number,
+      sweep: number[],
+      L: typeof live.current,
+    ) => {
+      if (rampKey !== L.colorKey) {
+        rampKey = L.colorKey
+        fallbackRamp = colors.length ? colors : DEFAULT_COLORS
+      }
+      c.setTransform(1, 0, 0, 1, 0, 0)
+      c.clearRect(0, 0, W, H)
+      if (L.background !== "transparent") {
+        c.fillStyle = L.background
+        c.fillRect(0, 0, W, H)
+      }
+      out.forEach((o, i) => {
+        if (!chars[i].trim()) return
+        const size = Math.ceil(o.s * (SPAN / UNIT))
+        scratch.width = size
+        scratch.height = size
+        const s = scratch.getContext("2d")!
+        const k = size / SPAN
+        const f = FIELDS[i % FIELDS.length]
+        const gx = f[2] || 0.3
+        const gy = f[1] || 1
+        const len = Math.hypot(gx, gy) || 1
+        const cycles = Math.max(1, Math.min(3, len * 2))
+        const cx = size / 2
+        const r = (UNIT * k) / 2
+        const grd = s.createLinearGradient(cx - (gx / len) * r, cx - (gy / len) * r, cx + (gx / len) * r, cx + (gy / len) * r)
+        const n = fallbackRamp.length
+        const steps = Math.ceil(cycles * n)
+        const off = ((f[0] || 0) - flow + 10) % 1
+        for (let j = 0; j <= steps; j++) {
+          const pos = j / steps
+          const idx = Math.floor(((pos * cycles + off) % 1) * n) % n
+          grd.addColorStop(pos, fallbackRamp[idx])
+        }
+        s.setTransform(1, 0, 0, 1, 0, 0)
+        s.fillStyle = grd
+        s.fillRect(0, 0, size, size)
+        s.globalCompositeOperation = "destination-in"
+        s.drawImage(atlas.masks[i], 0, 0, size, size)
+        // soft dark inner bevel, then the thin bright rim
+        s.globalCompositeOperation = "source-atop"
+        s.setTransform(k, 0, 0, k, PAD * k, PAD * k)
+        const shape = DIGITS[chars[i]]
+        if (shape) {
+          s.beginPath()
+          for (const p of shape.polys) roundedPoly(s, p)
+          for (const [x, y, rr] of shape.circles) {
+            s.moveTo(x + rr, y)
+            s.arc(x, y, rr, 0, Math.PI * 2)
+          }
+          s.globalAlpha = 0.550
+          s.strokeStyle = fallbackRamp[Math.floor(fallbackRamp.length * 0.3)] || L.rim
+          s.lineWidth = 26
+          s.stroke()
+          s.globalAlpha = 0.90
+          s.strokeStyle = L.rim
+          s.lineWidth = 5
+          s.stroke()
+        }
+        if (sweep[1] > 0) {
+          s.setTransform(1, 0, 0, 1, 0, 0)
+          s.globalAlpha = sweep[1] * 0.7
+          s.fillStyle = L.rim
+          const p = (sweep[0] * 2 - 0.5) * size
+          s.beginPath()
+          s.moveTo(p - size * 0.10, 0)
+          s.lineTo(p + size * 0.1, 0)
+          s.lineTo(p + size * 0.1 - size, size)
+          s.lineTo(p - size * 0.10 - size, size)
+          s.fill()
+        }
+        s.globalAlpha = 1
+        s.globalCompositeOperation = "source-over"
+        c.save()
+        c.shadowColor = L.rim
+        c.shadowBlur = o.s * 0.030
+        c.globalAlpha = 1
+        c.drawImage(scratch, o.x - PAD * (o.s / UNIT), o.y - PAD * (o.s / UNIT))
+        c.restore()
+      })
+    }
+
+    const animating = () => !reduce && live.current.speed > 0
+    const frame = (now: number) => {
+      raf = 0
+      const dt = Math.max(0, (now - last) / 1000)
+      last = now
+      if (!reduce) clock += dt * live.current.speed
+      const lerp = 1 - Math.exp(-dt * 4)
+      tilt = [tilt[0] + (target[0] - tilt[0]) * lerp, tilt[1] + (target[1] - tilt[1]) * lerp]
+      draw(clock)
+      const settling = Math.abs(target[0] - tilt[0]) + Math.abs(target[1] - tilt[1]) > 0.0020
+      const sweeping = performance.now() - sweepStart < 1350
+      if (visible && (animating() || settling || sweeping)) raf = requestAnimationFrame(frame)
+    }
+    const kick = () => {
+      if (!raf && visible) {
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      }
+    }
+
+    resize()
+    draw(0)
+    kick()
+
+    const ro = new ResizeObserver(() => {
+      resize()
+      draw(clock)
+    })
+    ro.observe(wrap)
+    const io = new IntersectionObserver((es) => {
+      visible = es[0]?.isIntersecting ?? true
+      if (document.hidden) visible = false
+      if (visible) kick()
+    })
+    io.observe(wrap)
+    const onVis = () => {
+      visible = !document.hidden
+      if (visible) kick()
+    }
+    document.addEventListener("visibilitychange", onVis)
+    const onMove = (e: PointerEvent) => {
+      if (!live.current.interactive) return
+      const r = wrap.getBoundingClientRect()
+      target = [((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1]
+      kick()
+    }
+    const onLeave = () => {
+      target = [0, 0]
+      kick()
+    }
+    const onDown = () => {
+      if (!live.current.interactive) return
+      sweepStart = performance.now()
+      kick()
+    }
+    wrap.addEventListener("pointermove", onMove)
+    wrap.addEventListener("pointerleave", onLeave)
+    wrap.addEventListener("pointerdown", onDown)
+    ;(wrap as any).__slick = { kick }
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      io.disconnect()
+      document.removeEventListener("visibilitychange", onVis)
+      wrap.removeEventListener("pointermove", onMove)
+      wrap.removeEventListener("pointerleave", onLeave)
+      wrap.removeEventListener("pointerdown", onDown)
+      if (g) {
+        g.gl.deleteTexture(g.sdf)
+        g.gl.deleteTexture(g.ramp)
+        g.gl.deleteProgram(g.prog)
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chars.join("\u0000"), font, layout, gap, padding, colorKey])
+
+  return (
+    <div
+      ref={wrapRef}
+      role="img"
+      aria-label={label ?? value}
+      className={className}
+      style={{
+        position: "relative",
+        width: "100%",
+        aspectRatio: `${lay.bw + 2 * padding} / ${lay.bh + 2 * padding}`,
+        background: background === "transparent" ? undefined : background,
+        cursor: interactive ? "pointer" : undefined,
+        touchAction: "manipulation",
+        overflow: "hidden",
+        ...style,
+      }}
+    >
+      <canvas ref={canvasRef} aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
+    </div>
+  )
+}
+
+export default SlickType
+```
+
+## Where I want it
+If nothing follows this line, ask me where to put it before editing any page.

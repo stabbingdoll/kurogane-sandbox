@@ -1,0 +1,985 @@
+{
+  "kurogane_global_aura_config_v1": {
+    "version": 1,
+    "applyGlobally": true,
+    "tiltStrengthDeg": 25,
+    "mercuryMaterialMode": "bevel_only",
+    "updatedAt": 1798631864307,
+    "globalTuning": {
+      "vibrancy": 1.25,
+      "blendSpread": 0,
+      "neonGlow": 0,
+      "metallicReflection": 1,
+      "chromaticAberration": 1.8,
+      "lensFlareIntensity": 1.8,
+      "rainbowSpeed": 2.5,
+      "voidContrast": 0.9,
+      "foilAndMotes": 1.5,
+      "contourOpacity": 0.5,
+      "hollowStroke": 1,
+      "breathSpeed": 1,
+      "tilt3D": true,
+      "minimalCard": true,
+      "soundEnabled": true
+    },
+    "auras": {
+      "starlight": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#38bdf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#38bdf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#38bdf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#38bdf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#38bdf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "sakura": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#f472b6",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#f472b6",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#f472b6",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#f472b6",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#f472b6",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "aurora": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#10b981",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#10b981",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#10b981",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#10b981",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#10b981",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "solaris": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#ffa75e",
+            "colorTintStrength": 1,
+            "intensity": 1,
+            "rimIntensity": 1,
+            "spread": 0.65,
+            "speed": 1,
+            "centerClear": 0.7
+          },
+          "2": {
+            "hex": "#ff954a",
+            "colorTintStrength": 1,
+            "intensity": 1.5,
+            "rimIntensity": 1.5,
+            "spread": 0.8,
+            "speed": 1.5,
+            "centerClear": 0.65
+          },
+          "3": {
+            "hex": "#ff923d",
+            "colorTintStrength": 1,
+            "intensity": 2,
+            "rimIntensity": 2,
+            "spread": 1,
+            "speed": 2,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#ff8d24",
+            "colorTintStrength": 1,
+            "intensity": 2.5,
+            "rimIntensity": 2.5,
+            "spread": 1,
+            "speed": 2.5,
+            "centerClear": 0.6
+          },
+          "5": {
+            "hex": "#ff8800",
+            "colorTintStrength": 1,
+            "intensity": 3,
+            "rimIntensity": 3,
+            "spread": 1.1,
+            "speed": 3,
+            "centerClear": 0.6
+          }
+        }
+      },
+      "redshift": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#f43f5e",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#f43f5e",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#f43f5e",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#f43f5e",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#f43f5e",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "tsukiyomi": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#818cf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#818cf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#818cf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#818cf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#818cf8",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "hibiki": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#06b6d4",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#06b6d4",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#06b6d4",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#06b6d4",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#06b6d4",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "mercury": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#e2e8f0",
+            "colorTintStrength": 0,
+            "intensity": 1.7,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 3,
+            "centerClear": 0.62,
+            "mercury": {
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0.56,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "shine": 2.9,
+              "bevel": 8,
+              "glare": 0.55,
+              "radiusPx": 14,
+              "antialiasing": 4
+            },
+            "mercuryFont": {
+              "enabled": true,
+              "fontEngine": "reflective_card",
+              "reflectiveTheme": "dark",
+              "intensity": 1.7,
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "bevel": 8,
+              "shine": 2.9,
+              "glare": 0.55,
+              "antialiasing": 4,
+              "speed": 3,
+              "tintHex": "#cbd5e1",
+              "tintStrength": 0,
+              "auraBlend": 0.75,
+              "shadowDepth": 0.7
+            }
+          },
+          "2": {
+            "hex": "#e2e8f0",
+            "colorTintStrength": 0,
+            "intensity": 1.7,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 3,
+            "centerClear": 0.62,
+            "mercury": {
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0.56,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "shine": 2.9,
+              "bevel": 8,
+              "glare": 0.55,
+              "radiusPx": 14,
+              "antialiasing": 4
+            },
+            "mercuryFont": {
+              "enabled": true,
+              "fontEngine": "reflective_card",
+              "reflectiveTheme": "dark",
+              "intensity": 1.7,
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "bevel": 8,
+              "shine": 2.9,
+              "glare": 0.55,
+              "antialiasing": 4,
+              "speed": 3,
+              "tintHex": "#cbd5e1",
+              "tintStrength": 0,
+              "auraBlend": 0.75,
+              "shadowDepth": 0.7
+            }
+          },
+          "3": {
+            "hex": "#e2e8f0",
+            "colorTintStrength": 0,
+            "intensity": 1.7,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 3,
+            "centerClear": 0.62,
+            "mercury": {
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0.56,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "shine": 2.9,
+              "bevel": 8,
+              "glare": 0.55,
+              "radiusPx": 14,
+              "antialiasing": 4
+            },
+            "mercuryFont": {
+              "enabled": true,
+              "fontEngine": "reflective_card",
+              "reflectiveTheme": "dark",
+              "intensity": 1.7,
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "bevel": 8,
+              "shine": 2.9,
+              "glare": 0.55,
+              "antialiasing": 4,
+              "speed": 3,
+              "tintHex": "#cbd5e1",
+              "tintStrength": 0,
+              "auraBlend": 0.75,
+              "shadowDepth": 0.7
+            }
+          },
+          "4": {
+            "hex": "#e2e8f0",
+            "colorTintStrength": 0,
+            "intensity": 1.7,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 3,
+            "centerClear": 0.62,
+            "mercury": {
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0.56,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "shine": 2.9,
+              "bevel": 8,
+              "glare": 0.55,
+              "radiusPx": 14,
+              "antialiasing": 4
+            },
+            "mercuryFont": {
+              "enabled": true,
+              "fontEngine": "reflective_card",
+              "reflectiveTheme": "dark",
+              "intensity": 1.7,
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "bevel": 8,
+              "shine": 2.9,
+              "glare": 0.55,
+              "antialiasing": 4,
+              "speed": 3,
+              "tintHex": "#cbd5e1",
+              "tintStrength": 0,
+              "auraBlend": 0.75,
+              "shadowDepth": 0.7
+            }
+          },
+          "5": {
+            "hex": "#e2e8f0",
+            "colorTintStrength": 0,
+            "intensity": 1.7,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 3,
+            "centerClear": 0.62,
+            "mercury": {
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0.56,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "shine": 2.9,
+              "bevel": 8,
+              "glare": 0.55,
+              "radiusPx": 14,
+              "antialiasing": 4
+            },
+            "mercuryFont": {
+              "enabled": true,
+              "fontEngine": "reflective_card",
+              "reflectiveTheme": "dark",
+              "intensity": 1.7,
+              "metalness": 0.42,
+              "roughness": 1,
+              "blurStrength": 0,
+              "grayscale": 0,
+              "warp": 1.75,
+              "warpScale": 1.8,
+              "bevel": 8,
+              "shine": 2.9,
+              "glare": 0.55,
+              "antialiasing": 4,
+              "speed": 3,
+              "tintHex": "#cbd5e1",
+              "tintStrength": 0,
+              "auraBlend": 0.75,
+              "shadowDepth": 0.7
+            }
+          }
+        }
+      },
+      "eclipse": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#f59e0b",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#f59e0b",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#f59e0b",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#f59e0b",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#f59e0b",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "sumi": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#e63946",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#e63946",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#e63946",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#e63946",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#e63946",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "quasar": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#a855f7",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#a855f7",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#a855f7",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#a855f7",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#a855f7",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "singularity": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#c084fc",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62,
+            "singularity": {
+              "density": 1,
+              "turbulence": 1,
+              "doppler": 1,
+              "starBrightness": 1,
+              "cameraRollDeg": -15,
+              "cameraPitchDeg": 9,
+              "cameraZoom": 1
+            }
+          },
+          "2": {
+            "hex": "#c084fc",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62,
+            "singularity": {
+              "density": 1,
+              "turbulence": 1,
+              "doppler": 1,
+              "starBrightness": 1,
+              "cameraRollDeg": -15,
+              "cameraPitchDeg": 9,
+              "cameraZoom": 1
+            }
+          },
+          "3": {
+            "hex": "#c084fc",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62,
+            "singularity": {
+              "density": 1,
+              "turbulence": 1,
+              "doppler": 1,
+              "starBrightness": 1,
+              "cameraRollDeg": -15,
+              "cameraPitchDeg": 9,
+              "cameraZoom": 1
+            }
+          },
+          "4": {
+            "hex": "#c084fc",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62,
+            "singularity": {
+              "density": 1,
+              "turbulence": 1,
+              "doppler": 1,
+              "starBrightness": 1,
+              "cameraRollDeg": -15,
+              "cameraPitchDeg": 9,
+              "cameraZoom": 1
+            }
+          },
+          "5": {
+            "hex": "#c084fc",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62,
+            "singularity": {
+              "density": 1,
+              "turbulence": 1,
+              "doppler": 1,
+              "starBrightness": 1,
+              "cameraRollDeg": -15,
+              "cameraPitchDeg": 9,
+              "cameraZoom": 1
+            }
+          }
+        }
+      },
+      "kotodama": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#2dd4bf",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#2dd4bf",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#2dd4bf",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#2dd4bf",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#2dd4bf",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      },
+      "celestial": {
+        "enabled": true,
+        "tiers": {
+          "1": {
+            "hex": "#67e8f9",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "2": {
+            "hex": "#67e8f9",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "3": {
+            "hex": "#67e8f9",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "4": {
+            "hex": "#67e8f9",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          },
+          "5": {
+            "hex": "#67e8f9",
+            "colorTintStrength": 0,
+            "intensity": 1,
+            "rimIntensity": 0,
+            "spread": 1,
+            "speed": 1,
+            "centerClear": 0.62
+          }
+        }
+      }
+    }
+  },
+  "kurogane_solaris_flare_rim_v1": {
+    "version": 1,
+    "enabled": true,
+    "updatedAt": 1798631864307,
+    "tiers": {
+      "1": {
+        "hex": "#ffa75e",
+        "intensity": 1,
+        "spread": 0.65,
+        "speed": 1,
+        "centerClear": 0.7
+      },
+      "2": {
+        "hex": "#ff954a",
+        "intensity": 1.5,
+        "spread": 0.8,
+        "speed": 1.5,
+        "centerClear": 0.65
+      },
+      "3": {
+        "hex": "#ff923d",
+        "intensity": 2,
+        "spread": 1,
+        "speed": 2,
+        "centerClear": 0.62
+      },
+      "4": {
+        "hex": "#ff8d24",
+        "intensity": 2.5,
+        "spread": 1,
+        "speed": 2.5,
+        "centerClear": 0.6
+      },
+      "5": {
+        "hex": "#ff8800",
+        "intensity": 3,
+        "spread": 1.1,
+        "speed": 3,
+        "centerClear": 0.6
+      }
+    }
+  }
+}

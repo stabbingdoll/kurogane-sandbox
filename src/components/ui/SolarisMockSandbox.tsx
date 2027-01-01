@@ -4,6 +4,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FlaskConical,
   Globe,
   Layers,
   Play,
@@ -29,9 +30,11 @@ import {
 } from '../../engine/auraEssencePrototype';
 import { useColorMode } from '../../engine/colorMode';
 import {
-  AETHER_SHADER_PRESETS,
   type AetherShaderParams,
   AURA_TIER_KEYS,
+  AURORA_BOREALIS_PRESETS,
+  type AuroraShaderParams,
+  type AuroraStyleMode,
   type AuraTierCustomSettings,
   type AuraTierKey,
   auraTierSettingsEqual,
@@ -39,8 +42,9 @@ import {
   cloneTierSettings,
   copyAuraTierToAllTiers,
   createDefaultAetherShaderParams,
+  createDefaultAuroraShaderParams,
   createDefaultMercuryFontParams,
-  DEFAULT_AETHER_SHADER_PARAMS,
+  createDefaultSakuraShaderParams,
   DEFAULT_MERCURY_SHADER_PARAMS,
   DEFAULT_SINGULARITY_SHADER_PARAMS,
   type GlobalAuraConfig,
@@ -54,6 +58,9 @@ import {
   resetGlobalMixerTuning,
   resetSingleAura,
   resetSingleAuraTier,
+  SAKURA_NEBULA_PRESETS,
+  type SakuraShaderParams,
+  type SakuraStyleMode,
   saveGlobalAuraConfig,
   saveGlobalMixerTuning,
   saveSingleAuraAllTiers,
@@ -66,6 +73,7 @@ import {
 } from '../../engine/globalAuraConfigStore';
 import { hexToNormalizedRgb } from '../../engine/solarisFlareStore';
 import { playSound } from '../../engine/soundEngine';
+import { AetherAlchemyLabTool } from './AetherAlchemyLabTool';
 import { AuraEvolutionCard } from './AuraEvolutionCard';
 import { FluxVolumeSlider } from './FluxVolumeSlider';
 import { SolarFlareRimCanvas } from './SolarFlareRimCanvas';
@@ -184,6 +192,7 @@ interface StudioPreviewCardProps {
   selectedAura: EssenceId;
   tier: AuraTierKey;
   extraTiers: EssenceTierMap;
+  tiersOverride?: EssenceTierMap;
   draftConfig: GlobalAuraConfig;
   compact?: boolean;
   onClick?: () => void;
@@ -199,6 +208,7 @@ const StudioPreviewCard: React.FC<StudioPreviewCardProps> = ({
   selectedAura,
   tier,
   extraTiers,
+  tiersOverride,
   draftConfig,
   compact = false,
   onClick,
@@ -212,11 +222,12 @@ const StudioPreviewCard: React.FC<StudioPreviewCardProps> = ({
 
   const effectiveTiers = useMemo(
     () =>
+      tiersOverride ??
       createTierMap({
         ...extraTiers,
         [selectedAura]: tier,
       }),
-    [extraTiers, selectedAura, tier]
+    [tiersOverride, extraTiers, selectedAura, tier]
   );
 
   // Pick the strongest active VGPU flare rim across selected Aura + stacked Auras
@@ -327,6 +338,9 @@ const StudioPreviewCard: React.FC<StudioPreviewCardProps> = ({
           bypassBhPoolLimit
           bypassMercuryPoolLimit
           bypassAetherPoolLimit
+          bypassSakuraPoolLimit={!compact}
+          bypassAuroraPoolLimit={!compact}
+          bypassTsukiyomiPoolLimit={!compact}
           externalPointerRef={pointerRef}
           overrideGlobalAuraConfig={draftConfig}
         />
@@ -369,6 +383,7 @@ export const SolarisMockSandbox: React.FC = () => {
   const [draftConfig, setDraftConfig] = useState<GlobalAuraConfig>(() =>
     cloneGlobalAuraConfig(savedConfig)
   );
+  const [studioMode, setStudioMode] = useState<'creator' | 'aether_lab'>('creator');
   const [autoCycle, setAutoCycle] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
@@ -390,16 +405,22 @@ export const SolarisMockSandbox: React.FC = () => {
   const isSingularity = selectedAura === 'singularity';
   const isMercury = selectedAura === 'mercury';
   const isAether = selectedAura === 'kotodama';
+  const isSakura = selectedAura === 'sakura';
+  const isAurora = selectedAura === 'aurora';
   const activeSingularityParams: SingularityShaderParams =
     activeTierDraft.singularity ?? DEFAULT_SINGULARITY_SHADER_PARAMS;
   const activeMercuryParams: MercuryShaderParams =
     activeTierDraft.mercury ?? DEFAULT_MERCURY_SHADER_PARAMS;
   const activeMercuryFontParams: MercuryFontParams =
     activeTierDraft.mercuryFont ?? createDefaultMercuryFontParams(tier);
-  const activeAetherParams: AetherShaderParams =
-    activeTierDraft.aether ?? createDefaultAetherShaderParams(tier);
+  const activeSakuraParams: SakuraShaderParams =
+    activeTierDraft.sakura ?? createDefaultSakuraShaderParams(tier);
+  const activeSakuraStyleMode: SakuraStyleMode = activeSakuraParams.styleMode ?? 'classic';
+  const activeAuroraParams: AuroraShaderParams =
+    activeTierDraft.aurora ?? createDefaultAuroraShaderParams(tier);
+  const activeAuroraStyleMode: AuroraStyleMode = activeAuroraParams.styleMode ?? 'classic';
 
-  const updateAetherParams = (patch: Partial<AetherShaderParams>) => {
+  const updateAuroraParams = (patch: Partial<AuroraShaderParams>) => {
     setDraftConfig((prev) => {
       const cur = prev.auras[selectedAura].tiers[tier];
       return {
@@ -412,9 +433,165 @@ export const SolarisMockSandbox: React.FC = () => {
               ...prev.auras[selectedAura].tiers,
               [tier]: {
                 ...cur,
-                aether: {
-                  ...(cur.aether ?? createDefaultAetherShaderParams(tier)),
+                aurora: {
+                  ...(cur.aurora ?? createDefaultAuroraShaderParams(tier)),
                   ...patch,
+                },
+              },
+            },
+          },
+        },
+      };
+    });
+  };
+
+  const setAuroraStyleModeAllTiers = (mode: AuroraStyleMode) => {
+    setDraftConfig((prev) => {
+      const curAura = prev.auras.aurora;
+      const nextTiers = { ...curAura.tiers };
+      for (const k of AURA_TIER_KEYS) {
+        const t = curAura.tiers[k];
+        nextTiers[k] = {
+          ...t,
+          aurora: {
+            ...(t.aurora ?? createDefaultAuroraShaderParams(k)),
+            styleMode: mode,
+          },
+        };
+      }
+      return {
+        ...prev,
+        auras: {
+          ...prev.auras,
+          aurora: {
+            ...curAura,
+            tiers: nextTiers,
+          },
+        },
+      };
+    });
+    // Persist the selected variant immediately so reloads always remember the user's choice
+    const savedAura = savedConfig.auras.aurora;
+    const nextSavedTiers = { ...savedAura.tiers };
+    for (const k of AURA_TIER_KEYS) {
+      const t = savedAura.tiers[k];
+      nextSavedTiers[k] = {
+        ...t,
+        aurora: {
+          ...(t.aurora ?? createDefaultAuroraShaderParams(k)),
+          styleMode: mode,
+        },
+      };
+    }
+    saveSingleAuraAllTiers('aurora', {
+      ...savedAura,
+      tiers: nextSavedTiers,
+    });
+    const label =
+      mode === 'classic_refined'
+        ? 'Classic Refined'
+        : mode === 'borealis'
+          ? 'Borealis Curtains'
+          : 'Classic (Original)';
+    flashNotice(`Aurora variant saved: ${label}`);
+  };
+
+  const updateSakuraParams = (patch: Partial<SakuraShaderParams>) => {
+    setDraftConfig((prev) => {
+      const cur = prev.auras[selectedAura].tiers[tier];
+      return {
+        ...prev,
+        auras: {
+          ...prev.auras,
+          [selectedAura]: {
+            ...prev.auras[selectedAura],
+            tiers: {
+              ...prev.auras[selectedAura].tiers,
+              [tier]: {
+                ...cur,
+                sakura: {
+                  ...(cur.sakura ?? createDefaultSakuraShaderParams(tier)),
+                  ...patch,
+                },
+              },
+            },
+          },
+        },
+      };
+    });
+  };
+
+  const setSakuraStyleModeAllTiers = (mode: SakuraStyleMode) => {
+    setDraftConfig((prev) => {
+      const curAura = prev.auras.sakura;
+      const nextTiers = { ...curAura.tiers };
+      for (const k of AURA_TIER_KEYS) {
+        const t = curAura.tiers[k];
+        nextTiers[k] = {
+          ...t,
+          sakura: {
+            ...(t.sakura ?? createDefaultSakuraShaderParams(k)),
+            styleMode: mode,
+          },
+        };
+      }
+      return {
+        ...prev,
+        auras: {
+          ...prev.auras,
+          sakura: {
+            ...curAura,
+            tiers: nextTiers,
+          },
+        },
+      };
+    });
+    // Persist the selected variant immediately so reloads always remember the user's choice
+    const savedAura = savedConfig.auras.sakura;
+    const nextSavedTiers = { ...savedAura.tiers };
+    for (const k of AURA_TIER_KEYS) {
+      const t = savedAura.tiers[k];
+      nextSavedTiers[k] = {
+        ...t,
+        sakura: {
+          ...(t.sakura ?? createDefaultSakuraShaderParams(k)),
+          styleMode: mode,
+        },
+      };
+    }
+    saveSingleAuraAllTiers('sakura', {
+      ...savedAura,
+      tiers: nextSavedTiers,
+    });
+    const label =
+      mode === 'classic_refined'
+        ? 'Classic Refined'
+        : mode === 'cosmic_nebula'
+          ? 'Cosmic Nebula'
+          : 'Classic (Original)';
+    flashNotice(`Sakura variant saved: ${label}`);
+  };
+
+  const handleUpdateDraftAetherLab = (
+    targetTier: AuraTierKey,
+    patch: Partial<AetherShaderParams>
+  ) => {
+    setDraftConfig((prev) => {
+      const cur = prev.auras.kotodama.tiers[targetTier];
+      return {
+        ...prev,
+        auras: {
+          ...prev.auras,
+          kotodama: {
+            ...prev.auras.kotodama,
+            tiers: {
+              ...prev.auras.kotodama.tiers,
+              [targetTier]: {
+                ...cur,
+                aether: {
+                  ...(cur.aether ?? createDefaultAetherShaderParams(targetTier)),
+                  ...patch,
+                  styleMode: 'classic',
                 },
               },
             },
@@ -907,7 +1084,7 @@ export const SolarisMockSandbox: React.FC = () => {
       mercuryMaterialMode: saved.mercuryMaterialMode,
       globalTuning: { ...saved.globalTuning },
     }));
-    flashNotice('Saved Global Mixer & Tilt Strength across all profiles');
+    flashNotice('Saved Global Tuning & Tilt Strength across all profiles');
   };
 
   const handleResetMixer = () => {
@@ -921,7 +1098,7 @@ export const SolarisMockSandbox: React.FC = () => {
       tiltStrengthDeg: saved.tiltStrengthDeg,
       globalTuning: { ...saved.globalTuning },
     }));
-    flashNotice('Reset Global Mixer & Tilt Strength to defaults');
+    flashNotice('Reset Global Tuning & Tilt Strength to defaults');
   };
 
   const handleSaveEverything = () => {
@@ -993,6 +1170,44 @@ export const SolarisMockSandbox: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex items-center rounded-md border border-white/[0.14] bg-black/65 p-0.5"
+            role="group"
+            aria-label="Studio workspace view"
+          >
+            <button
+              type="button"
+              data-testid="studio-view-creator"
+              onClick={() => {
+                playSound('uiClick');
+                setStudioMode('creator');
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors ${
+                studioMode === 'creator'
+                  ? 'bg-white/[0.14] text-white font-semibold'
+                  : 'text-[#8994a9] hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Aura Creator</span>
+            </button>
+            <button
+              type="button"
+              data-testid="studio-view-aether-lab"
+              onClick={() => {
+                playSound('uiClick');
+                setStudioMode('aether_lab');
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors ${
+                studioMode === 'aether_lab'
+                  ? 'bg-amber-400/20 text-amber-100 border border-amber-300/40 font-semibold'
+                  : 'text-[#8994a9] hover:text-white border border-transparent'
+              }`}
+            >
+              <FlaskConical className="w-3 h-3" />
+              <span>Aether Effect Lab</span>
+            </button>
+          </div>
           <button
             type="button"
             data-testid="global-aura-apply-toggle"
@@ -1025,17 +1240,19 @@ export const SolarisMockSandbox: React.FC = () => {
             <Save className="w-3 h-3" />
             <span>Save Everything</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSound('uiClick');
-              setAutoCycle((v) => !v);
-            }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-white cursor-pointer"
-          >
-            {autoCycle ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-            <span>{autoCycle ? 'Stop Cycle' : 'Auto T1→T5'}</span>
-          </button>
+          {studioMode === 'creator' && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('uiClick');
+                setAutoCycle((v) => !v);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-white cursor-pointer"
+            >
+              {autoCycle ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <span>{autoCycle ? 'Stop Cycle' : 'Auto T1→T5'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1050,8 +1267,16 @@ export const SolarisMockSandbox: React.FC = () => {
         </div>
       )}
 
-      {/* ALL 14 AURAS SELECTOR BAR */}
-      <div className={`rounded-[12px] border p-3 ${panelCls}`}>
+      {studioMode === 'aether_lab' ? (
+        <AetherAlchemyLabTool
+          draftConfig={draftConfig}
+          onUpdateDraftAether={handleUpdateDraftAetherLab}
+          onSavedNotice={flashNotice}
+        />
+      ) : (
+        <>
+          {/* ALL 14 AURAS SELECTOR BAR */}
+          <div className={`rounded-[12px] border p-3 ${panelCls}`}>
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8994a9]">
             Select Aura to Edit ({CONDENSED_ESSENCE_ORDER.length} Total)
@@ -1239,45 +1464,238 @@ export const SolarisMockSandbox: React.FC = () => {
               </div>
             )}
 
-            {/* Quick Aether Optical Refraction Stack Presets */}
+            {/* Classic Aether Notice + Link to Standalone Aether Effect Lab */}
             {isAether && (
-              <div className="mb-3 p-2.5 rounded-lg bg-[#040406] border border-sky-400/20 space-y-2">
+              <div className="mb-3 p-2.5 rounded-lg bg-[#040406] border border-teal-400/25 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-teal-300">
+                    Aether · Classic Design (Original)
+                  </span>
+                  <span className="text-[10px] font-mono text-[#7c869b]">
+                    (Bioluminescent Jade &amp; Opal B-Spline Mesh + Iridescent Sheen)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="open-aether-lab-from-stage"
+                  onClick={() => {
+                    playSound('uiClick');
+                    setStudioMode('aether_lab');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-amber-300/40 bg-amber-400/15 hover:bg-amber-400/25 text-[10px] font-mono text-amber-100 cursor-pointer transition-colors"
+                >
+                  <FlaskConical className="w-3 h-3" />
+                  <span>Open Aether Effect Lab</span>
+                </button>
+              </div>
+            )}
+
+            {/* Quick Sakura Variant Switcher (Classic Original / Classic Refined / Cosmic Nebula) & Stack Showcase */}
+            {isSakura && (
+              <div className="mb-3 p-2.5 rounded-lg bg-[#040406] border border-pink-400/25 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-sky-300">
-                      Aether · Crystalline Depth Refraction Lab
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-pink-300">
+                      {activeSakuraStyleMode === 'classic_refined'
+                        ? 'Sakura · Classic Refined (Silk Breeze & Petals)'
+                        : activeSakuraStyleMode === 'cosmic_nebula'
+                          ? 'Sakura · Cosmic Nebula Evolution'
+                          : 'Sakura · Classic Design (Original)'}
                     </span>
                     <span className="text-[10px] font-mono text-[#7c869b]">
-                      (Maxime Heckel 6-Band Snell Dispersion)
+                      {activeSakuraStyleMode === 'classic_refined'
+                        ? '(Original 6×7 Mesh + Feathered Rose Breeze, Blush Blooms & 3D Petals)'
+                        : activeSakuraStyleMode === 'cosmic_nebula'
+                          ? '(Volumetric Rose Nebula + Silk Trails + 3D Luminous Petals)'
+                          : '(Preserved Original B-Spline Mesh + Classic Petals)'}
                     </span>
+                  </div>
+                  <div className="inline-flex items-center rounded-md border border-white/[0.12] bg-black/60 p-0.5">
+                    <button
+                      type="button"
+                      data-testid="sakura-engine-classic"
+                      onClick={() => {
+                        playSound('uiClick');
+                        setSakuraStyleModeAllTiers('classic');
+                      }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                        activeSakuraStyleMode === 'classic'
+                          ? 'bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-300/40'
+                          : 'text-[#8994a9] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      Classic (Original)
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sakura-engine-classic-refined"
+                      onClick={() => {
+                        playSound('uiClick');
+                        setSakuraStyleModeAllTiers('classic_refined');
+                      }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                        activeSakuraStyleMode === 'classic_refined'
+                          ? 'bg-rose-500/25 text-rose-100 border border-rose-300/45'
+                          : 'text-[#8994a9] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      Classic Refined
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sakura-engine-nebula"
+                      onClick={() => {
+                        playSound('uiClick');
+                        setSakuraStyleModeAllTiers('cosmic_nebula');
+                      }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                        activeSakuraStyleMode === 'cosmic_nebula'
+                          ? 'bg-pink-500/25 text-pink-100 border border-pink-300/45'
+                          : 'text-[#8994a9] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      Cosmic Nebula
+                    </button>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   {(
                     [
-                      { id: 'solo', label: 'Solo Crystal', tiers: {} },
-                      { id: 'starlight', label: '+ Starlight', tiers: { starlight: 4 } },
-                      { id: 'sakura', label: '+ Sakura', tiers: { sakura: 4 } },
+                      { id: 'solo', label: 'Solo Sakura', tiers: {} },
                       { id: 'aurora', label: '+ Aurora', tiers: { aurora: 4 } },
-                      { id: 'redshift', label: '+ Redshift', tiers: { redshift: 4 } },
-                      { id: 'eclipse', label: '+ Eclipse', tiers: { eclipse: 4 } },
+                      {
+                        id: 'aurora-redshift',
+                        label: '+ Aurora + Redshift',
+                        tiers: { aurora: 4, redshift: 4, starlight: 3 },
+                      },
+                      { id: 'solaris', label: '+ Solaris', tiers: { solaris: 4 } },
                       { id: 'mercury', label: '+ Mercury', tiers: { mercury: 4 } },
+                      { id: 'singularity', label: '+ Singularity', tiers: { singularity: 4 } },
+                      { id: 'aether', label: '+ Aether', tiers: { kotodama: 4 } },
+                      { id: 'starlight', label: '+ Starlight', tiers: { starlight: 4 } },
                       {
                         id: 'multi',
                         label: '+ Multi-Stack',
-                        tiers: { starlight: 4, sakura: 4, aurora: 4, solaris: 3 },
+                        tiers: { mercury: 4, solaris: 4, starlight: 3 },
                       },
                     ] as const
                   ).map((combo) => (
                     <button
                       key={combo.id}
                       type="button"
-                      data-testid={`aether-compare-${combo.id}`}
+                      data-testid={`sakura-compare-${combo.id}`}
                       onClick={() => {
                         playSound('uiClick');
                         setExtraTiers(createTierMap(combo.tiers));
                       }}
-                      className="px-2 py-0.5 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-sky-400/15 hover:border-sky-300/35 text-[10px] font-mono text-[#cbd5e1] cursor-pointer transition-colors"
+                      className="px-2 py-0.5 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-pink-400/15 hover:border-pink-300/40 text-[10px] font-mono text-[#cbd5e1] cursor-pointer transition-colors"
+                    >
+                      {combo.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Quick Aurora Variant Switcher (Classic Original / Classic Refined / Borealis Curtains) & Stack Showcase */}
+            {isAurora && (
+              <div className="mb-3 p-2.5 rounded-lg bg-[#040406] border border-emerald-400/25 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-emerald-300">
+                      {activeAuroraStyleMode === 'classic_refined'
+                        ? 'Aurora · Classic Refined (Feathered Veils)'
+                        : activeAuroraStyleMode === 'borealis'
+                          ? 'Aurora · Borealis Curtains Evolution'
+                          : 'Aurora · Classic Design (Original)'}
+                    </span>
+                    <span className="text-[10px] font-mono text-[#7c869b]">
+                      {activeAuroraStyleMode === 'classic_refined'
+                        ? '(Original 6×7 Mesh + Soft Feathered Veils, Ionized Hem & Tapered Filaments)'
+                        : activeAuroraStyleMode === 'borealis'
+                          ? '(3D Folded Curtains + Geomagnetic Striations + Flowing Ribbons)'
+                          : '(Preserved Original Vertical Bars + Filaments & Dial)'}
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center rounded-md border border-white/[0.12] bg-black/60 p-0.5">
+                    <button
+                      type="button"
+                      data-testid="aurora-engine-classic"
+                      onClick={() => {
+                        playSound('uiClick');
+                        setAuroraStyleModeAllTiers('classic');
+                      }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                        activeAuroraStyleMode === 'classic'
+                          ? 'bg-teal-500/20 text-teal-200 border border-teal-300/40'
+                          : 'text-[#8994a9] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      Classic (Original)
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="aurora-engine-classic-refined"
+                      onClick={() => {
+                        playSound('uiClick');
+                        setAuroraStyleModeAllTiers('classic_refined');
+                      }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                        activeAuroraStyleMode === 'classic_refined'
+                          ? 'bg-cyan-500/25 text-cyan-100 border border-cyan-300/45'
+                          : 'text-[#8994a9] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      Classic Refined
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="aurora-engine-borealis"
+                      onClick={() => {
+                        playSound('uiClick');
+                        setAuroraStyleModeAllTiers('borealis');
+                      }}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                        activeAuroraStyleMode === 'borealis'
+                          ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-300/45'
+                          : 'text-[#8994a9] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      Borealis Curtains
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'solo', label: 'Solo Aurora', tiers: {} },
+                      { id: 'sakura', label: '+ Sakura', tiers: { sakura: 4 } },
+                      {
+                        id: 'redshift-sakura',
+                        label: '+ Redshift + Sakura',
+                        tiers: { redshift: 4, sakura: 4, starlight: 4 },
+                      },
+                      { id: 'solaris', label: '+ Solaris', tiers: { solaris: 4 } },
+                      { id: 'mercury', label: '+ Mercury', tiers: { mercury: 4 } },
+                      { id: 'singularity', label: '+ Singularity', tiers: { singularity: 4 } },
+                      { id: 'aether', label: '+ Aether', tiers: { kotodama: 4 } },
+                      { id: 'starlight', label: '+ Starlight', tiers: { starlight: 4 } },
+                      {
+                        id: 'multi',
+                        label: '+ Multi-Stack',
+                        tiers: { sakura: 4, solaris: 4, starlight: 3 },
+                      },
+                    ] as const
+                  ).map((combo) => (
+                    <button
+                      key={combo.id}
+                      type="button"
+                      data-testid={`aurora-compare-${combo.id}`}
+                      onClick={() => {
+                        playSound('uiClick');
+                        setExtraTiers(createTierMap(combo.tiers));
+                      }}
+                      className="px-2 py-0.5 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-emerald-400/15 hover:border-emerald-300/40 text-[10px] font-mono text-[#cbd5e1] cursor-pointer transition-colors"
                     >
                       {combo.label}
                     </button>
@@ -1308,7 +1726,7 @@ export const SolarisMockSandbox: React.FC = () => {
                     {activeDef.name} {activeDef.jpName} · T{tier} {EVOLUTION_TIERS[tier]?.name}
                   </div>
                   <div className="text-[11px] text-[#9aa5ba]">
-                    Hover &amp; tilt card to inspect specular &amp; flare motion
+                    Hover &amp; tilt card to inspect specular, B-spline mesh &amp; flare motion
                   </div>
                 </div>
               </div>
@@ -1354,7 +1772,7 @@ export const SolarisMockSandbox: React.FC = () => {
             </div>
           </div>
 
-          {/* T1..T5 Strip */}
+          {/* T1..T5 Progression Strip */}
           <div className={`rounded-[12px] border p-4 ${panelCls}`}>
             <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8994a9] mb-3">
               {activeDef.name} Progression Strip · T1 → T5
@@ -2395,24 +2813,24 @@ export const SolarisMockSandbox: React.FC = () => {
                       />
                     </div>
                   </div>
-                ) : isAether ? (
-                  <div className="space-y-3" data-testid="aether-custom-sliders">
-                    {/* 1-Click Optical Crystal Presets */}
+                ) : isSakura && activeSakuraStyleMode === 'cosmic_nebula' ? (
+                  <div className="space-y-3" data-testid="sakura-nebula-sliders">
+                    {/* 1-Click Sakura Cosmic Nebula Presets */}
                     <div>
                       <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#7c869b] mb-1.5">
-                        Crystal Preset (T{tier})
+                        Cosmic Nebula Preset (T{tier})
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {AETHER_SHADER_PRESETS.map((preset) => (
+                        {SAKURA_NEBULA_PRESETS.map((preset) => (
                           <button
                             key={preset.id}
                             type="button"
-                            data-testid={`aether-preset-${preset.id}`}
+                            data-testid={`sakura-nebula-preset-${preset.id}`}
                             onClick={() => {
                               playSound('uiClick');
-                              updateAetherParams({ ...preset.params });
+                              updateSakuraParams({ ...preset.params, styleMode: 'cosmic_nebula' });
                             }}
-                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-white/[0.12] bg-[#040406] hover:bg-white/[0.1] hover:border-sky-300/40 text-[10px] font-mono text-[#e2e8f0] cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-white/[0.12] bg-[#040406] hover:bg-white/[0.1] hover:border-pink-300/45 text-[10px] font-mono text-[#e2e8f0] cursor-pointer transition-colors"
                           >
                             <span
                               className="w-2 h-2 rounded-full border border-white/25"
@@ -2425,10 +2843,10 @@ export const SolarisMockSandbox: React.FC = () => {
                     </div>
 
                     <FluxVolumeSlider
-                      label={`T${tier} · Optical Intensity`}
+                      label={`T${tier} · Nebula Intensity`}
                       value={Math.round(activeTierDraft.intensity * 100)}
                       min={0}
-                      max={300}
+                      max={240}
                       step={5}
                       size="xs"
                       showScale={false}
@@ -2436,73 +2854,84 @@ export const SolarisMockSandbox: React.FC = () => {
                       onChange={(v) => updateActiveTier({ intensity: v / 100 })}
                     />
                     <FluxVolumeSlider
-                      label={`T${tier} · Facet Depth`}
-                      value={Math.round(activeAetherParams.facetDepth * 100)}
-                      min={10}
-                      max={100}
-                      step={2}
+                      label={`T${tier} · Nebula Depth & Dust Lanes`}
+                      value={Math.round(activeSakuraParams.nebulaDepth * 100)}
+                      min={20}
+                      max={160}
+                      step={4}
                       size="xs"
                       showScale={false}
                       formatValue={(v) => `${v}%`}
-                      onChange={(v) => updateAetherParams({ facetDepth: v / 100 })}
+                      onChange={(v) => updateSakuraParams({ nebulaDepth: v / 100 })}
                     />
                     <FluxVolumeSlider
-                      label={`T${tier} · Refraction (IOR Bend)`}
-                      value={Math.round(activeAetherParams.refraction * 100)}
-                      min={0}
-                      max={100}
-                      step={2}
-                      size="xs"
-                      showScale={false}
-                      formatValue={(v) => `${(v / 100).toFixed(2)}`}
-                      onChange={(v) => updateAetherParams({ refraction: v / 100 })}
-                    />
-                    <FluxVolumeSlider
-                      label={`T${tier} · Dispersion (6-Band Split)`}
-                      value={Math.round(activeAetherParams.dispersion * 100)}
-                      min={0}
+                      label={`T${tier} · Rose Celestial Mist`}
+                      value={Math.round(activeSakuraParams.mistDensity * 100)}
+                      min={10}
                       max={150}
-                      step={2}
+                      step={4}
                       size="xs"
                       showScale={false}
-                      formatValue={(v) => `${(v / 100).toFixed(2)}`}
-                      onChange={(v) => updateAetherParams({ dispersion: v / 100 })}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateSakuraParams({ mistDensity: v / 100 })}
                     />
                     <FluxVolumeSlider
-                      label={`T${tier} · Crystal Clarity`}
-                      value={Math.round(activeAetherParams.crystalClarity * 100)}
-                      min={10}
+                      label={`T${tier} · Luminous Petals`}
+                      value={Math.round(activeSakuraParams.petalDensity * 100)}
+                      min={0}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateSakuraParams({ petalDensity: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Flowing Silk & Comet Trails`}
+                      value={Math.round(activeSakuraParams.trailLength * 100)}
+                      min={0}
+                      max={180}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateSakuraParams({ trailLength: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Blossom Nebula Heart`}
+                      value={Math.round(activeSakuraParams.blossomBloom * 100)}
+                      min={0}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateSakuraParams({ blossomBloom: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Starlight Nursery Dust`}
+                      value={Math.round(activeSakuraParams.starlightDust * 100)}
+                      min={0}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateSakuraParams({ starlightDust: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Center Kanji Clarity`}
+                      value={Math.round(activeTierDraft.centerClear * 100)}
+                      min={0}
                       max={100}
                       step={2}
                       size="xs"
                       showScale={false}
                       formatValue={(v) => `${v}%`}
-                      onChange={(v) => updateAetherParams({ crystalClarity: v / 100 })}
+                      onChange={(v) => updateActiveTier({ centerClear: v / 100 })}
                     />
                     <FluxVolumeSlider
-                      label={`T${tier} · Edge Gleam (Fresnel)`}
-                      value={Math.round(activeAetherParams.edgeGleam * 100)}
-                      min={0}
-                      max={200}
-                      step={4}
-                      size="xs"
-                      showScale={false}
-                      formatValue={(v) => `${(v / 100).toFixed(2)}`}
-                      onChange={(v) => updateAetherParams({ edgeGleam: v / 100 })}
-                    />
-                    <FluxVolumeSlider
-                      label={`T${tier} · Parallax Depth`}
-                      value={Math.round(activeAetherParams.parallax * 100)}
-                      min={0}
-                      max={200}
-                      step={4}
-                      size="xs"
-                      showScale={false}
-                      formatValue={(v) => `${(v / 100).toFixed(2)}×`}
-                      onChange={(v) => updateAetherParams({ parallax: v / 100 })}
-                    />
-                    <FluxVolumeSlider
-                      label={`T${tier} · Drift Speed`}
+                      label={`T${tier} · Cosmic Drift Speed`}
                       value={Math.round(activeTierDraft.speed * 100)}
                       min={0}
                       max={300}
@@ -2524,10 +2953,10 @@ export const SolarisMockSandbox: React.FC = () => {
                       onChange={(v) => updateActiveTier({ rimIntensity: v / 100 })}
                     />
 
-                    {/* Shared Global Tilt Mirror for testing Parallax Depth live */}
+                    {/* Shared Global Tilt Mirror for testing Sakura Depth Parallax live */}
                     <div className="pt-2 border-t border-white/[0.08] space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-sky-300">
+                        <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-pink-300">
                           Global Tilt (All Auras)
                         </span>
                         <button
@@ -2538,7 +2967,186 @@ export const SolarisMockSandbox: React.FC = () => {
                           }}
                           className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                             draftConfig.globalTuning.tilt3D
-                              ? 'bg-sky-500/20 border-sky-400/50 text-sky-100'
+                              ? 'bg-pink-500/20 border-pink-400/50 text-pink-100'
+                              : 'bg-[#040406] border-white/[0.12] text-[#8994a9]'
+                          }`}
+                        >
+                          Tilt: {draftConfig.globalTuning.tilt3D ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                      <FluxVolumeSlider
+                        label="Tilt Strength"
+                        value={Math.round(draftConfig.tiltStrengthDeg * 2) / 2}
+                        min={0}
+                        max={25}
+                        step={0.5}
+                        size="xs"
+                        showScale={false}
+                        formatValue={(v) => (v === 0 ? 'Flat (0°)' : `${v.toFixed(1)}°`)}
+                        onChange={(v) =>
+                          setDraftConfig((prev) => ({
+                            ...prev,
+                            tiltStrengthDeg: Math.max(0, Math.min(25, v)),
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ) : isAurora && activeAuroraStyleMode === 'borealis' ? (
+                  <div className="space-y-3" data-testid="aurora-borealis-sliders">
+                    {/* 1-Click Aurora Borealis Presets */}
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#7c869b] mb-1.5">
+                        Borealis Preset (T{tier})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {AURORA_BOREALIS_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-testid={`aurora-borealis-preset-${preset.id}`}
+                            onClick={() => {
+                              playSound('uiClick');
+                              updateAuroraParams({ ...preset.params, styleMode: 'borealis' });
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-white/[0.12] bg-[#040406] hover:bg-white/[0.1] hover:border-emerald-300/45 text-[10px] font-mono text-[#e2e8f0] cursor-pointer transition-colors"
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full border border-white/25"
+                              style={{ backgroundColor: preset.swatch }}
+                            />
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <FluxVolumeSlider
+                      label={`T${tier} · Borealis Intensity`}
+                      value={Math.round(activeTierDraft.intensity * 100)}
+                      min={0}
+                      max={240}
+                      step={5}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateActiveTier({ intensity: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Curtain Depth & Layering`}
+                      value={Math.round(activeAuroraParams.curtainDepth * 100)}
+                      min={20}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateAuroraParams({ curtainDepth: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Vertical Ray Striations`}
+                      value={Math.round(activeAuroraParams.rayFineStructure * 100)}
+                      min={10}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateAuroraParams({ rayFineStructure: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Flowing Silk Ribbons`}
+                      value={Math.round(activeAuroraParams.ribbonFlow * 100)}
+                      min={0}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateAuroraParams({ ribbonFlow: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Spectral Shift (Emerald→Violet)`}
+                      value={Math.round(activeAuroraParams.spectralShift * 100)}
+                      min={0}
+                      max={150}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateAuroraParams({ spectralShift: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Ionization Rim & Zenith Bloom`}
+                      value={Math.round(activeAuroraParams.zenithBloom * 100)}
+                      min={0}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateAuroraParams({ zenithBloom: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Polar Night Starfield`}
+                      value={Math.round(activeAuroraParams.polarStars * 100)}
+                      min={0}
+                      max={160}
+                      step={4}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateAuroraParams({ polarStars: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Center Kanji Clarity`}
+                      value={Math.round(activeTierDraft.centerClear * 100)}
+                      min={0}
+                      max={100}
+                      step={2}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => `${v}%`}
+                      onChange={(v) => updateActiveTier({ centerClear: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Fluid Drift Speed`}
+                      value={Math.round(activeTierDraft.speed * 100)}
+                      min={0}
+                      max={300}
+                      step={5}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => (v === 0 ? 'Paused' : `${(v / 100).toFixed(2)}×`)}
+                      onChange={(v) => updateActiveTier({ speed: v / 100 })}
+                    />
+                    <FluxVolumeSlider
+                      label={`T${tier} · Add VGPU Flare Rim`}
+                      value={Math.round(activeTierDraft.rimIntensity * 100)}
+                      min={0}
+                      max={300}
+                      step={5}
+                      size="xs"
+                      showScale={false}
+                      formatValue={(v) => (v === 0 ? 'Off' : `${v}%`)}
+                      onChange={(v) => updateActiveTier({ rimIntensity: v / 100 })}
+                    />
+
+                    {/* Shared Global Tilt Mirror for testing Aurora Curtain Parallax live */}
+                    <div className="pt-2 border-t border-white/[0.08] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-emerald-300">
+                          Global Tilt (All Auras)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound('uiClick');
+                            updateMixer({ tilt3D: !draftConfig.globalTuning.tilt3D });
+                          }}
+                          className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
+                            draftConfig.globalTuning.tilt3D
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
                               : 'bg-[#040406] border-white/[0.12] text-[#8994a9]'
                           }`}
                         >
@@ -2822,6 +3430,8 @@ export const SolarisMockSandbox: React.FC = () => {
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };
